@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng 3D dây chuyền mì gói · Noodle Line 3D</title>
+<!--
+  TRANG MENU CHUNG - chon khu vuc / phien ban de xem mo hinh 3D (moi mo hinh la 1 file HTML rieng, nap trong iframe)
+  - Them khu vuc / phien ban moi: chi sua mang DANH_MUC ben duoi (duong dan file tinh tu thu muc goc repo)
+  - Link truc tiep: index.html#<ma phien ban>, vd index.html#hap-3tang
+  - Chay offline: mo bang web server (Apache / python -m http.server) hoac GitHub Pages
+-->
+<style>
+  :root{ --navy:#1A3A63; --denim:#4A6D95; --cam:#F37021; --nen:#1c2530; --chu:#e9eef5; --chuMo:#a9b8cb; --vien:rgba(74,109,149,.55); }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--nen);color:var(--chu);font-family:"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+  button{font-family:inherit}
+  #khung{display:grid;grid-template-rows:48px 1fr;height:100%}
+  /* Thanh tren */
+  #thanhTren{display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--navy);border-bottom:2px solid var(--cam)}
+  #thanhTren .tieuDe{font-weight:700;letter-spacing:.4px;white-space:nowrap;cursor:pointer}
+  #thanhTren .tieuDe small{color:var(--chuMo);font-weight:400;margin-left:6px}
+  #thanhTren .vien{flex:1}
+  .nut{background:var(--denim);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .nut:hover{filter:brightness(1.15)}
+  .nut.cam{background:var(--cam)}
+  #nutMenu{font-size:16px;padding:4px 10px}
+  /* Than: menu trai + vung xem */
+  #than{display:grid;grid-template-columns:270px 1fr;min-height:0}
+  body.anMenu #than{grid-template-columns:0 1fr}
+  body.anMenu #menu{visibility:hidden}
+  #menu{background:#14202e;border-right:1px solid var(--vien);overflow:auto;padding:10px 8px}
+  .nhomMenu{margin-bottom:4px;border-radius:8px}
+  .muc{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:none;color:var(--chu);padding:8px 10px;border-radius:7px;cursor:pointer;font-size:14px}
+  .muc:hover{background:rgba(74,109,149,.25)}
+  .muc .so{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--denim)}
+  .muc .ten{flex:1}
+  .muc.tat{color:#6f7f93;cursor:default}
+  .muc.tat .so{background:#2d3b4c}
+  .muc.tat:hover{background:none}
+  .muc.chon{background:var(--navy);box-shadow:inset 3px 0 0 var(--cam)}
+  .the{font-size:10.5px;padding:1px 6px;border-radius:9px;background:#2d3b4c;color:#93a3b7;white-space:nowrap}
+  .the.xong{background:rgba(243,112,33,.2);color:#ffb27f}
+  .dsBan{margin:2px 0 6px 40px;display:flex;flex-direction:column;gap:3px}
+  .ban{text-align:left;background:none;border:1px solid transparent;color:var(--chuMo);padding:5px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+  .ban:hover{border-color:var(--vien);color:#fff}
+  .ban.chon{background:rgba(243,112,33,.16);border-color:var(--cam);color:#fff}
+  .ban small{display:block;color:#8597ad;font-size:11px}
+  #menu .chuThich{color:#7d8ea3;font-size:11px;line-height:1.5;margin:14px 8px 4px;border-top:1px dashed var(--vien);padding-top:10px}
+  /* Vung xem */
+  #vungXem{position:relative;display:grid;grid-template-rows:auto 1fr;min-width:0;min-height:0}
+  #thanhBan{display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;background:#17273a;border-bottom:1px solid var(--vien)}
+  #thanhBan.hien{display:flex}
+  #thanhBan .nhan{color:var(--chuMo);font-size:13px;margin-right:4px}
+  .chonBan{display:flex;border:1px solid var(--denim);border-radius:7px;overflow:hidden}
+  .chonBan button{background:none;border:none;border-right:1px solid var(--denim);color:var(--chu);padding:5px 12px;font-size:13px;cursor:pointer}
+  .chonBan button:last-child{border-right:none}
+  .chonBan button:hover{background:rgba(74,109,149,.3)}
+  .chonBan button.chon{background:var(--cam);color:#fff;font-weight:600}
+  #thanhBan .moTa{color:#8597ad;font-size:12px;flex:1;min-width:160px}
+  #khungXem{width:100%;height:100%;border:0;display:block;background:var(--nen)}
+  #thongBao{position:absolute;inset:auto 0 0 0;top:0;display:none;align-items:center;justify-content:center;padding:20px}
+  #thongBao.hien{display:flex}
+  #thongBao .hop{max-width:560px;background:#17273a;border:1px solid var(--vien);border-left:4px solid var(--cam);border-radius:10px;padding:18px 20px;line-height:1.6;font-size:14px}
+  #thongBao code{background:#0f1925;padding:1px 6px;border-radius:4px;color:#ffd54a}
+  /* Trang chu: luoi the khu vuc */
+  #trangChu{overflow:auto;padding:22px 26px}
+  #trangChu h1{font-size:22px;margin:0 0 4px}
+  #trangChu .phu{color:var(--chuMo);margin:0 0 18px;font-size:14px}
+  .luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .theKv{background:#17273a;border:1px solid var(--vien);border-radius:10px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:120px}
+  .theKv:hover{border-color:var(--cam)}
+  .theKv.tat{cursor:default;opacity:.55}
+  .theKv.tat:hover{border-color:var(--vien)}
+  .theKv .dau{display:flex;align-items:center;gap:8px;font-weight:600}
+  .theKv .dau .so{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--denim);font-size:13px}
+  .theKv p{margin:0;color:var(--chuMo);font-size:12.5px;line-height:1.45;flex:1}
+  .theKv .dsNut{display:flex;flex-wrap:wrap;gap:6px}
+  .theKv .dsNut button{background:var(--navy);color:#fff;border:1px solid var(--denim);border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer}
+  .theKv .dsNut button:hover{background:var(--cam);border-color:var(--cam)}
+  @media (max-width:820px){
+    #than{grid-template-columns:0 1fr}
+    #menu{position:absolute;z-index:20;top:48px;bottom:0;left:0;width:270px;visibility:hidden}
+    body.moMenuNho #menu{visibility:visible}
+    #thanhTren .tieuDe small{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="khung">
+  <header id="thanhTren">
+    <button id="nutMenu" class="nut" title="Ẩn / hiện menu (phím M)">☰</button>
+    <div class="tieuDe" id="veTrangChu">MÔ PHỎNG 3D DÂY CHUYỀN MÌ GÓI<small>Noodle line 3D · Phòng Bảo trì</small></div>
+    <div class="vien"></div>
+    <span id="tenDangXem" style="color:var(--chuMo);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>
+    <button id="nutTabMoi" class="nut" title="Mở mô hình đang xem trong tab mới (toàn màn hình)" style="display:none">⤢ Mở tab mới</button>
+  </header>
+  <div id="than">
+    <nav id="menu"></nav>
+    <main id="vungXem">
+      <div id="thanhBan"></div>
+      <section id="trangChu"></section>
+      <iframe id="khungXem" title="Mô hình 3D" allow="fullscreen" style="display:none"></iframe>
+      <div id="thongBao"><div class="hop" id="noiDungThongBao"></div></div>
+    </main>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   DANH MUC KHU VUC - sua / them tai day (thu tu theo dong san pham)
+   - trangThai: 'xong' | 'dangLam' | 'chuaLam'
+   - banList: cac phien ban xem duoc { ma, ten, moTa, file }  (file: duong dan tuong doi tu index.html)
+   ===================================================================== */
+const DANH_MUC = [
+  { so: 1, ten: 'Bơm / cấp bột', trangThai: 'chuaLam', moTa: 'Chưa làm.' },
+  { so: 2, ten: 'Trộn bột', trangThai: 'chuaLam', moTa: 'Chưa làm.' },
+  { so: 3, ten: 'Cán bột', trangThai: 'chuaLam', moTa: 'Chưa làm.' },
+  { so: 4, ten: 'Tạo sợi & tạo sóng', trangThai: 'chuaLam', moTa: 'Chưa làm.' },
+  { so: 5, ten: 'Hấp', trangThai: 'xong',
+    moTa: 'Buồng hấp mì: 1 tầng HUARE Line 5 (31 m) và 3 tầng có lưới đè (11,15 m). Hệ hơi 6 van, lưu lượng hơi lý thuyết, chỉ số hồ hóa, mặt cắt kiểu SolidWorks.',
+    banList: [
+      { ma: 'hap-1tang', ten: '1 tầng · 31 m', moTa: 'HUARE Line 5 · 18 ống Ø38 · tỷ lệ thật (bản v8)', file: 'khu_05_buong_hap/buong_hap_mi_3d_v8.html' },
+      { ma: 'hap-1tang-rutgon', ten: '1 tầng · rút gọn 1/3', moTa: 'Hình rút 1/3 chiều dài, số tính theo 31 m (bản v8)', file: 'khu_05_buong_hap/buong_hap_mi_3d_v8_rutgon.html' },
+      { ma: 'hap-3tang', ten: '3 tầng · 11,15 m', moTa: '3 tầng + lưới đè · mì lật ở tầng 2 · hồ hóa theo tầng (bản v1)', file: 'khu_05_buong_hap/buong_hap_3tang_3d_v1.html' }
+    ] },
+  { so: 6, ten: 'Tưới nước lèo', trangThai: 'chuaLam', moTa: 'Chưa làm.' },
+  { so: 7, ten: 'Định lượng & cắt đoạn', trangThai: 'chuaLam', moTa: 'Chưa làm.' },
+  { so: 8, ten: 'Chiên', trangThai: 'chuaLam', moTa: 'Chưa làm.' },
+  { so: 9, ten: 'Làm nguội', trangThai: 'chuaLam', moTa: 'Chưa làm.' }
+];
+const NHAN_TRANG_THAI = { xong: 'Đã có', dangLam: 'Đang làm', chuaLam: 'Chưa làm' };
+
+const $ = id => document.getElementById(id);
+const khungXem = $('khungXem');
+const timBan = ma => { for (const kv of DANH_MUC) for (const b of (kv.banList || [])) if (b.ma === ma) return { kv, b }; return null; };
+let maDangXem = '';
+
+/* ---------- Ve menu trai ---------- */
+function veMenu() {
+  let h = '';
+  for (const kv of DANH_MUC) {
+    const coBan = kv.banList && kv.banList.length;
+    h += `<div class="nhomMenu"><button class="muc${coBan ? '' : ' tat'}" data-kv="${kv.so}" ${coBan ? '' : 'disabled'}>
+      <span class="so">${kv.so}</span><span class="ten">${kv.ten}</span><span class="the${kv.trangThai === 'xong' ? ' xong' : ''}">${NHAN_TRANG_THAI[kv.trangThai]}</span></button>`;
+    if (coBan) h += `<div class="dsBan">${kv.banList.map(b => `<button class="ban" data-ma="${b.ma}">${b.ten}<small>${b.moTa}</small></button>`).join('')}</div>`;
+    h += '</div>';
+  }
+  h += `<div class="chuThich">Phím <b>M</b>: ẩn / hiện menu · Trong mô hình: <b>H</b> thu gọn bảng, <b>Space</b> dừng/chạy, phím số đổi góc nhìn.<br>
+    Link trực tiếp: thêm <code>#mã</code> sau địa chỉ, vd <code>#hap-3tang</code>.</div>`;
+  $('menu').innerHTML = h;
+  $('menu').querySelectorAll('.ban').forEach(el => el.addEventListener('click', () => moBan(el.dataset.ma)));
+  $('menu').querySelectorAll('.muc:not(.tat)').forEach(el => el.addEventListener('click', () => {
+    const kv = DANH_MUC.find(k => String(k.so) === el.dataset.kv);
+    moBan(nhoBanCuaKhu(kv) || kv.banList[0].ma);
+  }));
+}
+/* ---------- Trang chu: luoi the ---------- */
+function veTrangChu() {
+  $('trangChu').innerHTML = `<h1>Chọn khu vực để xem</h1>
+    <p class="phu">Mỗi khu vực là một mô hình 3D chạy trên trình duyệt (cần Internet lần đầu để tải Three.js). Khu nào có nhiều phiên bản thì chuyển nhanh bằng thanh phía trên mô hình.</p>
+    <div class="luoi">${DANH_MUC.map(kv => {
+      const coBan = kv.banList && kv.banList.length;
+      return `<div class="theKv${coBan ? '' : ' tat'}" data-kv="${kv.so}">
+        <div class="dau"><span class="so">${kv.so}</span>${kv.ten}<span style="flex:1"></span><span class="the${kv.trangThai === 'xong' ? ' xong' : ''}">${NHAN_TRANG_THAI[kv.trangThai]}</span></div>
+        <p>${kv.moTa}</p>
+        ${coBan ? `<div class="dsNut">${kv.banList.map(b => `<button data-ma="${b.ma}">${b.ten}</button>`).join('')}</div>` : ''}
+      </div>`; }).join('')}</div>`;
+  $('trangChu').querySelectorAll('.dsNut button').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); moBan(el.dataset.ma); }));
+  $('trangChu').querySelectorAll('.theKv:not(.tat)').forEach(el => el.addEventListener('click', () => {
+    const kv = DANH_MUC.find(k => String(k.so) === el.dataset.kv);
+    moBan(nhoBanCuaKhu(kv) || kv.banList[0].ma);
+  }));
+}
+/* ---------- Nho phien ban da xem cua tung khu ---------- */
+function nhoBanCuaKhu(kv) {
+  try { const ma = localStorage.getItem('dcm_ban_' + kv.so); return kv.banList.some(b => b.ma === ma) ? ma : null; } catch (e) { return null; }
+}
+/* ---------- Mo 1 phien ban ---------- */
+async function moBan(ma) {
+  const tim = timBan(ma);
+  if (!tim) { veTrangThaiTrangChu(); return; }
+  const { kv, b } = tim;
+  maDangXem = ma;
+  if (location.hash !== '#' + ma) history.replaceState(null, '', '#' + ma);
+  try { localStorage.setItem('dcm_ban_' + kv.so, ma); localStorage.setItem('dcm_banCuoi', ma); } catch (e) {}
+  document.querySelectorAll('.ban').forEach(el => el.classList.toggle('chon', el.dataset.ma === ma));
+  document.querySelectorAll('.muc').forEach(el => el.classList.toggle('chon', el.dataset.kv === String(kv.so)));
+  // Thanh chon phien ban (khu co tu 2 ban tro len)
+  const tb = $('thanhBan');
+  if (kv.banList.length > 1) {
+    tb.innerHTML = `<span class="nhan">${kv.so} · ${kv.ten}:</span>
+      <div class="chonBan">${kv.banList.map(x => `<button data-ma="${x.ma}" class="${x.ma === ma ? 'chon' : ''}">${x.ten}</button>`).join('')}</div>
+      <span class="moTa">${b.moTa}</span>`;
+    tb.querySelectorAll('button').forEach(el => el.addEventListener('click', () => moBan(el.dataset.ma)));
+    tb.classList.add('hien');
+  } else tb.classList.remove('hien');
+  $('tenDangXem').textContent = `${kv.ten} · ${b.ten}`;
+  $('nutTabMoi').style.display = '';
+  $('trangChu').style.display = 'none';
+  document.body.classList.remove('moMenuNho');
+  // Kiem tra file co ton tai (chi khi chay qua web server; mo file:// thi bo qua)
+  if (location.protocol.startsWith('http')) {
+    let co = true;
+    try { const r = await fetch(b.file, { method: 'HEAD', cache: 'no-store' }); co = r.ok; } catch (e) { co = false; }
+    if (maDangXem !== ma) return;                       // nguoi dung da bam ban khac trong luc cho
+    if (!co) {
+      khungXem.style.display = 'none'; khungXem.removeAttribute('src');
+      $('noiDungThongBao').innerHTML = `<b>Chưa có file của phiên bản này trên web.</b><br>
+        Cần upload file <code>${b.file.split('/').pop()}</code> vào thư mục <code>${b.file.split('/').slice(0, -1).join('/')}/</code> của repo
+        (GitHub → vào thư mục → <i>Add file</i> → <i>Upload files</i>), rồi tải lại trang.`;
+      $('thongBao').classList.add('hien');
+      return;
+    }
+  }
+  $('thongBao').classList.remove('hien');
+  khungXem.style.display = 'block';
+  if (khungXem.getAttribute('src') !== b.file) khungXem.src = b.file;
+  khungXem.focus();
+}
+function veTrangThaiTrangChu() {
+  maDangXem = '';
+  history.replaceState(null, '', location.pathname + location.search);
+  khungXem.style.display = 'none'; khungXem.removeAttribute('src');
+  $('thongBao').classList.remove('hien'); $('thanhBan').classList.remove('hien');
+  $('trangChu').style.display = 'block';
+  $('tenDangXem').textContent = ''; $('nutTabMoi').style.display = 'none';
+  document.querySelectorAll('.ban, .muc').forEach(el => el.classList.remove('chon'));
+}
+/* ---------- An / hien menu ---------- */
+function batTatMenu() {
+  if (matchMedia('(max-width:820px)').matches) document.body.classList.toggle('moMenuNho');
+  else {
+    document.body.classList.toggle('anMenu');
+    try { localStorage.setItem('dcm_anMenu', document.body.classList.contains('anMenu') ? '1' : '0'); } catch (e) {}
+  }
+}
+$('nutMenu').addEventListener('click', batTatMenu);
+$('veTrangChu').addEventListener('click', veTrangThaiTrangChu);
+$('nutTabMoi').addEventListener('click', () => { const t = timBan(maDangXem); if (t) window.open(t.b.file, '_blank'); });
+window.addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && e.target.tagName !== 'INPUT') batTatMenu(); });
+window.addEventListener('hashchange', () => { const ma = location.hash.slice(1); if (ma && ma !== maDangXem) moBan(ma); });
+
+// Khoi dong
+veMenu(); veTrangChu();
+try { if (localStorage.getItem('dcm_anMenu') === '1') document.body.classList.add('anMenu'); } catch (e) {}
+const maDau = location.hash.slice(1);
+if (maDau && timBan(maDau)) moBan(maDau); else veTrangThaiTrangChu();
+</script>
+</body>
+</html>
