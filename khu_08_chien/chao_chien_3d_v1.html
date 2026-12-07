@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng 3D Chảo chiên mì (v1 · bước 3) · Noodle Fryer</title>
+<!--
+  MO PHONG 3D CHAO CHIEN MI - BAN V1 BUOC 1: CHAO HINH THUYEN, 4 LAM DAU + BAU LAM + ONG CHIA 8 NHANH, 8 VAN THANH PHAN,
+  HEADER DN200, GOM DAU, BON LOC, BOM TUAN HOAN 45 kW, BON TRAO DOI NHIET TAM (HOI), CHUP + 2 ONG THOAT O600, DONG DAU (HAT)
+  - Three.js r160 qua CDN jsdelivr (can Internet lan dau mo file)
+  - Don vi: 1 don vi 3D = 1 met. Truc X = chieu chay (0 = mui thuyen dau vao -> 17 m), Y = cao tu san, Z = ngang may (+Z = mat truoc)
+  - Toan bo thong so nam trong object CAU_HINH (CH) -> sua 1 cho
+  - Quy uoc: THAT = Lucas cung cap · TINH = suy ra tu so that · GIA DINH / UOC LUONG = chua co so, ve theo phac thao
+  - Buoc 2: xich chen + 8 chen/hang (khuon moi), xich nap + tam nap, may hung (8 mang + hoc 4 canh khe + 8 pheu), 2 ong xit khi,
+    bang tai sau chien, bon cao + xich cao mi vun, bon trao doi nhiet tren tang lung. Buoc 3: can bang vat chat / nhiet, soi.
+-->
+<style>
+  :root{ --navy:#1A3A63; --denim:#4A6D95; --cam:#F37021; --chu:#e9eef5; --chuMo:#a9b8cb; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1c2530;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--chu)}
+  #app{position:fixed;inset:0}
+  #hud{position:fixed;top:12px;left:12px;width:400px;max-height:calc(100vh - 24px);overflow:auto;background:rgba(18,36,62,.9);
+       border:1px solid rgba(74,109,149,.7);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.45;z-index:5}
+  .hudTieuDe{font-weight:700;letter-spacing:.5px;color:#fff;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .hudTieuDe span{color:var(--chuMo);font-weight:400}
+  .nutGon{background:var(--denim);border:none;color:#fff;border-radius:4px;width:22px;height:20px;font-size:12px;line-height:1;cursor:pointer;flex:none}
+  .nutGon:hover{background:var(--cam)}
+  #hudTomTat{display:none;color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  body.hudGon #hud{width:auto;padding:6px 10px}
+  body.hudGon #thanHud{display:none}
+  body.hudGon #hudTomTat{display:inline}
+  body.hudGon .hudTieuDe{margin-bottom:0}
+  body.panelGon #panel{width:auto}
+  body.panelGon #nutZoom{right:12px}
+  table.bang{width:100%;border-collapse:collapse}
+  table.bang td{padding:1px 0;vertical-align:top}
+  table.bang td:first-child{color:var(--chuMo);padding-right:8px}
+  table.bang td:last-child{text-align:right;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+  table.bang tr.phan td{border-top:1px solid rgba(74,109,149,.45);padding-top:4px}
+  .uocLuong{color:#ffd54a}
+  .canhBao{color:var(--cam);font-weight:600}
+  table.tang{width:100%;border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}
+  table.tang th{color:var(--chuMo);font-weight:600;text-align:right;border-bottom:1px solid rgba(74,109,149,.5);padding:1px 2px}
+  table.tang th:first-child,table.tang td:first-child{text-align:left}
+  table.tang td{text-align:right;color:#fff;padding:1px 2px}
+  .ghiChu{color:var(--chuMo);font-size:10.5px;margin-top:6px;border-top:1px dashed rgba(169,184,203,.3);padding-top:5px}
+  #panel{position:fixed;top:12px;right:12px;width:300px;background:rgba(18,36,62,.92);border:1px solid rgba(74,109,149,.7);border-radius:8px;font-size:12px;z-index:5}
+  #panel .dau{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--navy);border-radius:8px 8px 0 0;font-weight:700;letter-spacing:.5px}
+  #panel .than{padding:8px 12px 10px;max-height:calc(100vh - 70px);overflow:auto}
+  #panel .than.an{display:none}
+  .nhom{margin:5px 0 7px}
+  .nhom label{display:flex;justify-content:space-between;color:var(--chuMo)}
+  .nhom label b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--cam);margin:3px 0 0}
+  .hangTruot{display:flex;align-items:center;gap:5px}
+  .hangTruot input[type=range]{flex:1;min-width:0}
+  .oNhap{width:50px;flex:none;text-align:right;background:#f4f7fb;color:#10223a;border:1px solid var(--denim);border-radius:3px;padding:1px 3px;font-size:11px;font-variant-numeric:tabular-nums}
+  .oNhap:focus{outline:2px solid var(--cam)}
+  .luoiVan{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+  .luoiVan .nhom{margin:3px 0}
+  .nutRong{width:100%;margin:2px 0 6px;background:var(--cam);color:#fff;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11.5px}
+  .hangChk{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 4px}
+  .hangChk label{cursor:pointer}
+  .hangChk input{accent-color:var(--cam);vertical-align:-2px}
+  .tieuDeNho{margin:10px 0 4px;color:var(--chuMo);font-weight:700;letter-spacing:.5px;font-size:11px}
+  .luoiCam{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .luoiCat{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:4px}
+  .luoiCat button,.hangNut2 button{background:var(--denim);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:5px;padding:5px 2px;font-size:11px;cursor:pointer}
+  .luoiCat button.chon{background:var(--cam);border-color:#fff}
+  .hangNut2{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px}
+  .hangNut2 button.dangChon{background:var(--cam);animation:nhapNhay 1s infinite}
+  @keyframes nhapNhay{50%{filter:brightness(1.35)}}
+  canvas.chonDiem{cursor:crosshair!important}
+  .luoiCam button,.hangNut button{background:var(--denim);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:5px;padding:6px 4px;font-size:11.5px;cursor:pointer;text-align:left}
+  .luoiCam button:hover,.hangNut button:hover{filter:brightness(1.15)}
+  .luoiCam button.chon{background:var(--navy);border-color:var(--cam);box-shadow:inset 3px 0 0 var(--cam)}
+  .hangNut{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  .hangNut button{text-align:center;font-weight:600;padding:8px 4px}
+  .hangNut button.cam{background:var(--cam)}
+  .goiY{color:var(--chuMo);font-size:10.5px;margin-top:8px;line-height:1.4}
+  #nutZoom{position:fixed;right:326px;top:40vh;display:flex;flex-direction:column;gap:6px;z-index:5}
+  #nutZoom button{width:40px;height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:var(--denim);color:#fff;font-size:20px;cursor:pointer}
+  #nutZoom button:hover{background:var(--cam)}
+  .nhan{background:rgba(26,58,99,.88);color:#fff;font-size:11px;padding:2px 7px;border-radius:4px;border-left:3px solid var(--cam);white-space:nowrap;pointer-events:none;line-height:1.35;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .nhan small{color:#c9d6e6}
+  .nhanHmi{background:rgba(10,30,20,.9);color:#7dff9a;font-size:10.5px;padding:1px 6px;border-radius:3px;border:1px solid #3f8f55;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+  .nhanThuoc{color:#ffd54a;font-size:10px;font-weight:700;text-shadow:0 0 3px #000,0 0 2px #000;pointer-events:none}
+  .nhanKichThuoc{color:#fff;font-size:12px;font-weight:700;background:rgba(243,112,33,.9);padding:1px 8px;border-radius:3px;pointer-events:none}
+  #dangTai{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:#1c2530;z-index:20;font-size:14px}
+  #dangTai .loi{color:var(--cam);max-width:520px;text-align:center;line-height:1.5}
+  body.hudGon #bangSoLieu{left:12px}
+  body.panelGon #bangSoLieu{right:12px}
+  #theoDoi{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:420px;background:rgba(18,36,62,.94);border:1px solid var(--cam);border-radius:8px;
+    padding:8px 12px;font-size:12px;z-index:6;font-variant-numeric:tabular-nums}
+  #theoDoi.an{display:none}
+  #theoDoi .dau{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#fff;margin-bottom:4px}
+  #theoDoi .trangThai{color:var(--cam);font-weight:700}
+  #theoDoi table{width:100%;border-collapse:collapse} #theoDoi td{padding:1px 0} #theoDoi td:last-child{text-align:right;color:#fff}
+  #theoDoi td:first-child{color:var(--chuMo)}
+  .thanhAm{height:8px;background:#0f2238;border-radius:4px;overflow:hidden;margin:5px 0 2px}
+  .thanhAm div{height:100%;background:linear-gradient(90deg,#4aa3ff,#f3c24a)}
+  #bangSoLieu{position:fixed;left:424px;right:324px;bottom:12px;max-height:46vh;display:flex;flex-direction:column;background:rgba(18,36,62,.95);
+      border:1px solid rgba(74,109,149,.8);border-radius:8px;font-size:10.5px;z-index:6}
+  #bangSoLieu.an{display:none}
+  #bangSoLieu .dau{display:flex;justify-content:space-between;align-items:center;padding:3px 8px;font-size:11px;background:var(--navy);border-radius:8px 8px 0 0;font-weight:700}
+  #bangSoLieu .dau small{font-weight:400;color:var(--chuMo)}
+  #bangSoLieu .dau button{background:none;border:none;color:#fff;cursor:pointer;font-size:14px}
+  #bangSoLieu .cuon{overflow:auto;padding:4px 8px}
+  #cvDoThi{width:100%;height:190px;display:block}
+  #bangVung{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin-top:4px}
+  #bangVung th{color:#fff;font-weight:600;padding:2px 3px;font-size:10px;border-bottom:1px solid var(--denim);text-align:right;white-space:nowrap}
+  #bangVung td{padding:1px 4px;text-align:right;border-bottom:1px solid rgba(74,109,149,.25);white-space:nowrap}
+  #bangVung .trai{text-align:left;color:var(--chuMo)}
+  #bangVung input{width:52px;text-align:right;background:#f4f7fb;color:#10223a;border:1px solid var(--denim);border-radius:3px;padding:1px 3px;font-size:10.5px}
+  #bangVung tr.tong td{color:#fff;font-weight:700;background:rgba(243,112,33,.18)}
+  #bangSoLieu .chan{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;padding:3px 8px;border-top:1px solid rgba(74,109,149,.5);color:var(--chuMo);font-size:10.5px}
+  #bangSoLieu .chan input{width:52px;margin-left:4px;background:#f4f7fb;color:#10223a;border:1px solid var(--denim);border-radius:3px;padding:2px 4px}
+  .soiManh{color:#ff8a3d;font-weight:700} .soiVua{color:#ffd54a} .soiNhe{color:#9fd3ff} .soiLanTan{color:#a9b8cb}
+  @media (max-width:900px){
+    #hud{width:calc(100vw - 24px);font-size:11px;max-height:36vh}
+    #panel{top:auto;bottom:12px;width:calc(100vw - 24px)}
+    #panel .than{max-height:40vh}
+    #nutZoom{right:12px;bottom:auto;top:40vh}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div class="hudTieuDe"><span style="color:#fff;font-weight:700">CHẢO CHIÊN · NOODLE FRYER</span><span id="hudTomTat"></span><span style="flex:1"></span><span id="fps"></span><button id="btnGonHud" class="nutGon" title="Thu gọn / mở rộng (phím H thu gọn cả 2 bảng)">◂</button></div>
+  <div id="thanHud">
+  <table class="bang" id="bangHud"></table>
+  <table class="tang" id="bangLam"></table>
+  <div id="txtCanhBao" class="canhBao"></div>
+  <div class="ghiChu">
+    <b>Mặt dầu:</b> màu = nhiệt độ dầu dọc chảo (vàng ~125 °C → đỏ cam ~175 °C) · vân chạy = hướng + vận tốc dòng dầu (lam 1–3 chảy về bồn cào, lam 4 chảy ngược về) · đốm trắng = sôi (theo tốc độ bay hơi mô hình) · vùng sáng tại lam = dầu phun lên từ khe.<br>
+    <b>Đường dầu:</b> ống chính DN200 trong suốt, lõi dầu chảy đúng vận tốc thật, màu theo nhiệt độ (nguội: hút → bồn; nóng: bồn → header); nhánh DN65/50/40: mũi tên chạy đúng vận tốc từng đoạn. <b>Màu vắt mì</b> = ẩm theo mô hình bước 3. Nút 👁 = theo dõi 1 vắt.<br>
+    Lưu lượng nhánh chia theo % mở van (<b>giả định tuyến tính</b>, chưa có Cv van); lưu lượng bơm chưa có số đo → mặc định lấy lưu lượng suy ra từ nhiệt hơi + ΔT dầu thật.<br>
+    <span class="uocLuong">Số màu vàng</span> = giả định / ước lượng theo phác thảo, chưa có kích thước ghi trên bản vẽ.
+  </div>
+  </div>
+</div>
+
+<div id="panel">
+  <div class="dau"><span>ĐIỀU KHIỂN · CONTROLS</span><button id="btnThuGon" class="nutGon" title="Thu gọn / mở rộng (phím H thu gọn cả 2 bảng)">▸</button></div>
+  <div class="than" id="thanPanel">
+    <div class="nhom"><label>Mức dầu trên đáy chảo <b id="vMucDau"></b></label>
+      <input type="range" id="sMucDau" min="40" max="200" step="1"></div>
+    <button id="btnBang3" class="nutRong">📈 Đường cong chiên &amp; cân bằng nhiệt (bước 3)</button>
+    <button id="btnTheoDoi" class="nutRong" title="Camera bám theo 1 vắt mì từ lúc nhận mì đến lúc ra khỏi chảo">👁 Theo dõi 1 vắt mì qua chảo</button>
+    <button id="btnMucKhop" class="nutRong" title="Đặt mức dầu sao cho tổng dầu (chảo + ống + bồn TĐN + bơm/bồn lọc) = 3,8 t">⇅ Đặt mức dầu cho đủ 3,8 t (<span id="txtMucKhop">–</span>)</button>
+    <div class="nhom"><label>Lưu lượng bơm tuần hoàn <b id="vLuuLuong"></b></label>
+      <input type="range" id="sLuuLuong" min="80" max="360" step="1"></div>
+    <div class="tieuDeNho">BỒN TRAO ĐỔI NHIỆT · HƠI → DẦU</div>
+    <div class="nhom"><label>Lưu lượng hơi (THAT 2.000–2.350) <b id="vHoi"></b></label>
+      <input type="range" id="sHoi" min="1500" max="2600" step="5"></div>
+    <div class="nhom"><label>Nhiệt độ dầu ra bồn (THAT 168–171) <b id="vTDauRa"></b></label>
+      <input type="range" id="sTDauRa" min="160" max="175" step="0.5"></div>
+    <div class="nhom"><label>Tua thời gian (xích, mì) <b id="vTua"></b></label>
+      <input type="range" id="sTua" min="0.5" max="10" step="0.5"></div>
+    <div class="tieuDeNho">VAN THÀNH PHẦN · % MỞ (HMI 06/12/2026)</div>
+    <div class="luoiVan" id="luoiVan"></div>
+    <div class="nhom"><label>Độ trong thành trước / chụp <b id="vTrong"></b></label>
+      <input type="range" id="sTrong" min="0" max="1" step="0.02"></div>
+    <div class="nhom"><label>Độ nhạy zoom · Zoom sensitivity <b id="vNhayZoom"></b></label>
+      <input type="range" id="sNhayZoom" min="0.3" max="2" step="0.1"></div>
+    <div class="tieuDeNho">MẶT CẮT · SECTION VIEW (kiểu SolidWorks)</div>
+    <div class="luoiCat">
+      <button data-truc="" class="chon">Tắt</button>
+      <button data-truc="x">X · cắt ngang</button>
+      <button data-truc="y">Y · cắt bằng</button>
+      <button data-truc="z">Z · cắt dọc</button>
+    </div>
+    <div class="nhom"><label>Vị trí mặt cắt <b id="vViTriCat">–</b></label>
+      <input type="range" id="sViTriCat" min="-1" max="1" step="0.005" value="0"></div>
+    <div class="hangChk">
+      <label><input type="checkbox" id="cDaoCat"> Đảo chiều</label>
+      <label><input type="checkbox" id="cHienMp" checked> Hiện mặt phẳng</label>
+      <label><input type="checkbox" id="cToCat" checked> Tô gạch tôn</label>
+      <label title="Chỉ giữ 1 lát dày 6 cm tại vị trí cắt X → nhìn như bản vẽ mặt cắt 2D"><input type="checkbox" id="cLatMong"> Lát mỏng 6 cm</label>
+    </div>
+    <div class="hangNut2">
+      <button id="btnChonDiem">⊕ Chọn điểm trên mô hình</button>
+      <button id="btnNhinVuong">⊥ Nhìn vuông góc</button>
+    </div>
+    <div class="hangChk">
+      <label><input type="checkbox" id="cCatDoc"> Mở thành trước</label>
+      <label><input type="checkbox" id="cChup" checked> Chụp hút</label>
+      <label><input type="checkbox" id="cDau" checked> Dầu</label>
+      <label><input type="checkbox" id="cHat" checked> Dòng dầu / hơi</label>
+      <label><input type="checkbox" id="cXich" checked> Chén &amp; xích</label>
+      <label><input type="checkbox" id="cSoi" checked> Sôi &amp; hơi</label>
+      <label><input type="checkbox" id="cNhan" checked> Nhãn</label>
+    </div>
+    <div class="tieuDeNho">GÓC NHÌN · CAMERA</div>
+    <div class="luoiCam">
+      <button data-cam="tongQuan">1 · Tổng quan<br><small>Overview</small></button>
+      <button data-cam="canhCat">2 · Nhìn cạnh<br><small>Side view</small></button>
+      <button data-cam="phieu">3 · Đầu vào &amp; xịt khí<br><small>Inlet &amp; air knives</small></button>
+      <button data-cam="xichNap">4 · Chén vào chảo<br><small>Cups &amp; cover chain</small></button>
+      <button data-cam="lam">5 · Lam dầu &amp; ống chia<br><small>Oil slot manifold</small></button>
+      <button data-cam="gomDau">6 · Gom dầu &amp; bơm<br><small>Suction &amp; pump</small></button>
+      <button data-cam="bonTDN">7 · Bồn trao đổi nhiệt<br><small>Hơi → dầu (tầng lửng)</small></button>
+      <button data-cam="dauRa">8 · Đầu ra · đổ mì<br><small>Discharge</small></button>
+      <button data-cam="bonCao">9 · Bồn cào + xích cào<br><small>Crumb scraper</small></button>
+      <button data-cam="matCat">0 · Mặt cắt ngang<br><small>Tại lam 2</small></button>
+      <button data-cam="ongKhoi">Ống khói<br><small>Exhaust stack</small></button>
+      <button data-cam="xuongCa">Máng xương cá<br><small>Trong chụp, dưới phễu</small></button>
+    </div>
+    <div class="hangNut">
+      <button id="btnDung" class="cam">⏸ Tạm dừng</button>
+      <button id="btnReset">↺ Reset</button>
+    </div>
+    <div class="goiY">Chuột trái: xoay · Chuột phải: kéo ngang<br><b>Lăn chuột</b> hoặc <b>giữ chuột giữa kéo lên/xuống</b>: zoom vào đúng điểm dưới con trỏ<br><b>Nhấp đúp</b> vào vật bất kỳ để bay tới đó · nút <b>＋ / －</b><br>Phím: <b>Space</b> dừng/chạy · <b>R</b> reset · <b>1–9, 0</b> camera · <b>L</b> nhãn · <b>H</b> thu gọn bảng · <b>T</b> theo dõi 1 vắt mì (nút 👁 cam)</div>
+  </div>
+</div>
+
+<div id="nutZoom"><button id="zTheoDoi" title="Theo dõi 1 vắt mì qua chảo (phím T)" style="font-size:17px;background:#F37021">👁</button><button id="zIn" title="Phóng to">＋</button><button id="zOut" title="Thu nhỏ">－</button><button id="zHome" title="Về tổng quan">⌂</button></div>
+<div id="theoDoi" class="an">
+  <div class="dau"><span>THEO DÕI 1 VẮT MÌ <small style="color:var(--chuMo);font-weight:400">· chén khung cam</small></span><button id="btnTatTheoDoi" class="nutGon" title="Thoát">✕</button></div>
+  <div class="trangThai" id="tdTrangThai"></div>
+  <div class="thanhAm"><div id="tdThanh" style="width:0%"></div></div>
+  <table id="tdBang"></table>
+  <div class="ghiChu">Ẩm / dầu theo mô hình bước 3 (hiệu chỉnh để ra đúng 1,3 % ẩm và 17 % dầu ở điều kiện HMI) – minh họa xu hướng, không phải số đo.</div>
+</div>
+<div id="bangSoLieu" class="an">
+  <div class="dau"><span>ĐƯỜNG CONG CHIÊN · ẨM – DẦU – NHIỆT (bước 3) · <small>sửa ô trắng → tính lại ngay · mô hình hiệu chỉnh, không phải số đo</small></span><button id="btnDongBang" title="Đóng">✕</button></div>
+  <div class="cuon"><canvas id="cvDoThi" width="1100" height="230"></canvas><table id="bangVung"></table></div>
+  <div class="chan">
+    <label>Tốc độ (hàng/phút) <input type="number" id="nHangPhut" min="40" max="80" step="1"></label>
+    <label>T mì vào (°C) <input type="number" id="nTMiVao" min="30" max="80" step="1"></label>
+    <label>Ẩm vào (%) <input type="number" id="nAmVao" min="35" max="55" step="0.5"></label>
+    <span id="txtCongThuc"></span>
+  </div>
+</div>
+<div id="dangTai"><div>Đang tải Three.js…</div><div class="loi" id="txtLoi"></div></div>
+
+<script>
+  setTimeout(function(){
+    if(!window.__simReady){
+      document.getElementById('txtLoi').innerHTML =
+        'Không tải được Three.js từ CDN (cdn.jsdelivr.net).<br>Kiểm tra kết nối Internet / tường lửa, hoặc mở F12 → Console để xem lỗi.';
+    }
+  }, 9000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* =====================================================================
+   1. CAU HINH - sua thong so tai day (don vi: m, mm ghi ro, °C, barg, m3/h)
+      THAT = Lucas cung cap (06/12/2026) · TINH = suy ra · GIA DINH / UOC LUONG = chua co so
+   ===================================================================== */
+const CH = {
+  // --- Chao (THAT) ---
+  daiMieng: 17.0,            // THAT: dai mieng chao, tinh tu mui thuyen dau vao -> mui thuyen dau ra (m)
+  daiDay: 15.4,              // THAT: dai day phang = lam 1 -> lam 4 (m)
+  rongChao: 1.45,            // THAT: rong trong chao (m)
+  caoChao: 0.26,             // THAT: cao thanh chao (m)
+  dayTon: 0.004,             // GIA DINH: be day ton thanh / doc (m)
+  dayTonDay: 0.006,          // GIA DINH: be day ton day (m)
+  yDayChao: 0.90,            // GIA DINH: cao do mat trong day chao so voi san (m)
+  // --- Lam dau (THAT: khe ho, khoang cach tam lam; SP/PV/% van: man hinh HMI line L02 06/12/2026) ---
+  //   pv: [ben trai (phia sau, -Z), ben phai (phia truoc, +Z)] ; van: [% van trai, % van phai]
+  lam: [
+    { ten: 'Lam 1', khe: 12, sp: 129, pv: [128.20, 128.25], van: [22, 21], tenHmi: '1' },
+    { ten: 'Lam 2', khe: 20, sp: 157, pv: [157.80, 156.70], van: [90, 90], tenHmi: '2' },   // van: Lucas 06/12 "lam 2 thuong mo 90 %" (HMI chup luc 80 / 87)
+    { ten: 'Lam 3', khe: 24, sp: 151, pv: [148.39, 150.59], van: [100, 100], tenHmi: '3' },
+    { ten: 'Lam 4', khe: 12, sp: 166, pv: [167.06, 166.88], van: [60, 60], tenHmi: '5' }   // HMI danh so "5"
+  ],
+  lam1DenLam2: 2.8, lam2DenLam3: 3.6,   // THAT: khoang cach tam lam (m)
+  lam3DenBonCao: 3.2,        // THAT: lam 3 -> bon cao mi (m)
+  bonCaoDenLam4: 4.9,        // THAT: bon cao mi -> lam 4 (m)
+  rongBonCao: 0.35,          // GIA DINH: hoc bon cao rong 350 mm (Lucas 06/12: hoc thuc te hep hon ban dau)
+  sauBonCao: 0.22,           // GIA DINH: sau 220 mm duoi day; THAT: co xich cao mi vun / mi chay ra khoi chao
+  lam3DenGomDau: 2.5,        // THAT: cho gom dau ve bom cach lam 3 ~2.500 mm
+  soOngVaoLam: 8,            // THAT: moi lam 8 ong vao bau lam (doc anh: moi van DN65 -> 2 -> 4 ong; 2 van/lam)
+  bauLam: { rong: 0.16, cao: 0.10 },   // GIA DINH: bau lam (hop phan phoi duoi khe) rong x cao (m)
+  // --- Dau (THAT: palm oil, 3,8 t ca he thong; muc dau "vua lut chen") ---
+  khoiLuongDauHeThong: 3800, // THAT: kg, ca chao + duong ong + bon
+  mucDau: 0.075,             // GIA DINH: muc dau tren day chao (m) - "vua lut chen": day chen 35 + cao chen 27 = 62 mm, +13 mm
+  rhoDau: 810,               // GIA DINH: khoi luong rieng palm oil o ~160 °C (kg/m3)
+  cpDau: 2.2,                // GIA DINH: nhiet dung rieng palm oil (kJ/kg.K) - dung o buoc 3
+  // --- Tuan hoan (THAT: bom 45 kW, nhan 136-360 m3/h, ong DN200, van DN65) ---
+  bom: { congSuat: 45, qMin: 136, qMax: 360, qMacDinh: 125 },   // qMacDinh: TINH ~ Q hoi / (cp . dT dau THAT 150 -> 170) (chua co dong ho luu luong)
+  // --- Bon trao doi nhiet tam (THAT) ---
+  dienTichTDN: 168,          // THAT: m2
+  apHoiTong: 12,             // THAT: bar truoc van dieu khien nhiet (GIA DINH la barg)
+  apHoiVaoBon: 7.5,          // THAT: 7-8 bar sau van dieu khien, truoc bon (GIA DINH barg)
+  luuLuongHoi: [2000, 2350], // THAT: luu luong hoi cap bon trao doi nhiet (kg/h) - Lucas 06/12
+  hoiKhongTai: [350, 400],   // THAT (Lucas 06/12 22:44): chay khong co mi (xich + chen van chay) hoi chi ~350-400 kg/h = ton that nen
+  theTichTDN: 0.25,          // (tinh lai theo kich thuoc bonTDN ben duoi)
+  // Bon trao doi nhiet XOAN OC (THAT: 2 tam cuon xoan truc dung tu tren xuong, khe hoi 10 mm, khe dau 18 mm, 168 m2)
+  //   THAT (Lucas 06/12 toi): bon cao 1.520, rong (Ø) 1.688 mm
+  //   GIA DINH: day tam 2,5 mm, be rong tam (cao bo xoan) 1,40 m (= cao bon tru 2 nap ~60 mm), ban kinh loi 0,15 m, chan 0,6 m
+  bonTDN: { cao: 1.52, duongKinh: 1.688, kheHoi: 0.010, kheDau: 0.018, dayTam: 0.0025, caoXoan: 1.40, rLoi: 0.15, chanCao: 0.6 },
+  muDau: 0.0036,             // GIA DINH: do nhot dong luc hoc palm oil ~160 °C (Pa.s) - tinh tro luc kenh xoan
+  tDauRaBon: 170,            // THAT (Lucas 06/12 toi): dau ra bon -> vao chao 168-171 °C tuy san pham
+  tDauVaoBon: 150,           // THAT (Lucas 06/12 toi): dau vao bon 145-154 °C
+  theTichBomLoc: 0.15,       // GIA DINH: dau trong bom + bon loc (m3)
+  yTangLung: 3.0,            // GIA DINH: cao do san tang lung (THAT: bon trao doi nhiet dat o tang lung tren chao)
+  // --- Ong thoat (THAT: O600 dau + cuoi, co van buom, khong quat) ---
+  dkOngThoat: 0.60,
+  xOngThoat: [5.4, 11.7],    // THAT: ong 1 giua lam 2 - lam 3, ong 2 giua lam 3 - lam 4 (dat giua 2 lam - GIA DINH)
+  // Bien dang ong thoat (THAT: theo ban ve Lucas 06/12; kich thuoc UOC LUONG theo ty le ban ve ~9 mm/px, lay O600 lam chuan):
+  //   chup -> pheu chuyen (dai 2,8 m, cao 0,27 m) -> doan dung duoi 1,42 m -> doan xien (lech ngang 0,87 m, cao 1,31 m, co mang xuong ca tach nuoc)
+  //   -> noi xa (O600 cao 1,1 m, day con + van xa) phia duoi diem noi -> doan dung tren (van buom) -> ra mai
+  ongThoat: { daiPheu: 2.8, caoPheu: 0.27, caoDungDuoi: 1.42, lechXien: 0.87, caoXien: 1.31, caoNoiXa: 1.1, caoDungTren: 1.7, huongLech: -1 },
+  caoChup: 0.70,             // GIA DINH: chup hut cao 700 mm tren mieng chao
+  // --- Chen / xich (THAT - dung de tinh toc do; dung hinh o buoc 2) ---
+  soChen: 8, buocChen: 0.120, buocHang: 0.127, hangPhut: 60, chenCachDay: 0.035, caoChen: 0.027, rongXich: 0.98,
+  // Khuon chen moi (THAT): mieng 107 R28, day 103, cao 27, vanh 4, lo O3,2 buoc 4,9 luc giac 60°
+  chen: { mieng: 0.107, rMieng: 0.028, day: 0.103, vanh: 0.004, dkLo: 0.0032, buocLo: 0.0049 },
+  // Duong xich chen - UOC LUONG theo sketch anh 2 (chieu dung ~5 mm/px suy tu cao chao 260 mm; chieu ngang sketch khong theo ty le)
+  xichChen: {
+    // Dau vao: theo ban ve dau chien (Lucas 06/12): nhanh tren nam ngang ~4,4 m truoc mui thuyen, roi xuong chao song song doc
+    xNhongVao: -4.4, rNhongVao: 0.15,                     // UOC LUONG: do theo ty le ban ve (~7 mm/px, suy tu kich thuoc 1.366 / 1.320)
+    yTrenVaoTuSan: 1.320,                                 // THAT (ban ve ghi 1.320 / 1.366 mm) - CHO XAC NHAN: 1.320 = mat duoi chen, 1.366 = mieng chen / nap?
+    yTrenRa: 0.22, sauMiengRa: 2.2, rNhongRa: 0.155,      // nhanh tren dau ra cao hon mieng 220 mm; nhong ra cach mui thuyen ra 2,2 m
+    yHoi: 0.55,                                           // GIA DINH: nhanh hoi duoi chao ha thap (sketch ~0,80 m) de tranh bau lam / ong chia
+    xBatDauXeo: 0.6,                                      // THAT: dau vao chi 1 nhong, nhanh hoi gan dau chao di xeo len nhong (diem bat dau xeo: GIA DINH)
+    rBo: 0.30, rDay: 0.40, zXich: 0.49                    // ban kinh bo cong; xich 2 ben (tam 980 mm - THAT)
+  },
+  xichNap: { yTren: 0.155, rNhong: 0.10, xVao: 0.35, khe: 0.004, zXich: 0.53 },   // UOC LUONG sketch: nhanh tren cao hon mieng 155 mm; nhong nap cach mui thuyen 350 mm
+  phieu: { x: -4.1 },                // UOC LUONG: cho mi roi vao chen (ngay sau nhong dau vao, theo ban ve dau chien)
+  hienMayHung: false,                // Lucas 06/12: "bo luon cum dao cat doan" -> an may hung (8 mang + hoc 4 canh khe + 8 pheu); dat true de hien lai
+  xitKhi: { x: [-3.75, -3.623], dk: 0.034, vuong: 0.040, daiVuong: 0.76, hanhTrinh: 0.025, lanPhut: 40 },   // THAT: ong 1 tron O34; ong 2: 2 dau tron O34 + giua vuong 40x40; xit qua lai bang motor + cam. GIA DINH: vi tri, hanh trinh +-25 mm, 40 lan/phut
+  bangTai: { dai: 3.2, tyLeTocDo: 1.0, buocDay: 0.025, dkDay: 0.008 },   // THAT: bang tai day PU O8; GIA DINH: dai 3,2 m, buoc day 25 mm, toc do = toc do xich
+  khoiLuongVat: 0.060,               // THAT: 59-61 g sau chien (dung o buoc 3)
+  // Buoc 3 - san pham & mo hinh chien
+  sanPham: {
+    khoiLuongRa: 0.060, amVao: 0.45, amRa: 0.013, dauRa: 0.17, tMiVao: 55,   // THAT: 59-61 g, am 45 % -> 1,3 %, lipit 16-18 %, mi vao 50-60 °C
+    tSoi: 102,             // GIA DINH: nhiet do soi cua nuoc trong mi (°C)
+    Xc: 0.35,              // GIA DINH: am toi han (co so kho) - het giai doan toc do khong doi
+    treGiaNhiet: 3,        // GIA DINH: s tu luc ngap dau den luc bat dau soi (mi 55 °C -> ~100 °C)
+    cpKho: 1.5, cpNuoc: 4.19, cpHoi: 2.0, hfg100: 2257,                     // kJ/kg.K, kJ/kg (tinh theo J/g)
+    chenhMiRa: 2,          // THAT (Lucas 06/12 22:25): mi ra khoi chao bang hoac thap hon nhiet dau ra bon 1-2 °C -> T mi ra = T dau ra - 2
+    tDauBoSung: 50         // GIA DINH: nhiet do dau moi bo sung vao he thong (°C)
+  },
+  macDinh: { doTrong: 0.3 }
+};
+// ---- Kich thuoc suy ra ----
+const L = CH.daiMieng, HZ = CH.rongChao / 2, T = CH.dayTon;
+const X0_DAY = (CH.daiMieng - CH.daiDay) / 2, X1_DAY = X0_DAY + CH.daiDay;     // dau / cuoi day phang
+const DAI_DOC = X0_DAY;                                                          // chieu ngang moi doan doc mui thuyen
+const Y_DAY = CH.yDayChao, Y_MIENG = Y_DAY + CH.caoChao;
+const GOC_DOC = Math.atan2(CH.caoChao, DAI_DOC);
+// Vi tri tam lam / bon cao / gom dau (x, m) - lam 1 dat tai dau day phang
+const X_LAM = [X0_DAY];
+X_LAM.push(X_LAM[0] + CH.lam1DenLam2, X_LAM[0] + CH.lam1DenLam2 + CH.lam2DenLam3);
+X_LAM.push(X0_DAY + CH.daiDay);                    // THAT: lam 1 -> lam 4 = day phang 15,4 m
+// Bon cao: 2 so do "lam 3 -> bon cao 3.200" va "bon cao -> lam 4 4.900" lech nhau ~900 mm -> dat tam bon cao o giua (GIA DINH)
+const X_BC_TAM = ((X_LAM[2] + CH.lam3DenBonCao) + (X_LAM[3] - CH.bonCaoDenLam4)) / 2;
+const X_BC0 = X_BC_TAM - CH.rongBonCao / 2, X_BC1 = X_BC_TAM + CH.rongBonCao / 2;
+const X_GOM = X_BC_TAM;                             // THAT (Lucas 06/12 toi): bom tuan hoan hut ngay tai bon cao mi vun
+const LECH_LAM4 = (X_LAM[3] - CH.bonCaoDenLam4) - (X_LAM[2] + CH.lam3DenBonCao);   // khoang lech giua 2 so do bon cao
+const X_GIUA = L / 2;
+// Toc do xich / nang suat (TINH)
+let V_XICH = CH.hangPhut * CH.buocHang;             // m/phut (doi duoc o bang duong cong chien)
+let NANG_SUAT = CH.hangPhut * CH.soChen * 60;       // vat/h
+// Bang hoi bao hoa (IAPWS-IF97): [P tuyet doi bar, T bao hoa °C]
+// Nhiet hoa hoi h_fg (IAPWS-IF97): [P tuyet doi bar, kJ/kg]
+const BANG_HFG = [[6.0,2085.8],[7.0,2064.9],[8.0,2047.7],[9.0,2031.1],[10.0,2014.6],[12.0,1985.4]];
+const BANG_T = [[1.0,99.61],[2.0,120.21],[3.0,133.52],[4.0,143.61],[5.0,151.83],[6.0,158.83],[7.0,164.95],[8.0,170.41],
+  [9.0,175.35],[10.0,179.88],[11.0,184.06],[12.0,187.96],[13.0,191.60],[14.0,195.04]];
+function noiSuy(bang, p) {
+  if (p <= bang[0][0]) return bang[0][1];
+  for (let i = 1; i < bang.length; i++) if (p <= bang[i][0]) {
+    const [p0, v0] = bang[i - 1], [p1, v1] = bang[i];
+    return v0 + (v1 - v0) * (p - p0) / (p1 - p0);
+  }
+  return bang[bang.length - 1][1];
+}
+// Thong so ong (DN -> [ban kinh ngoai, duong kinh trong] m) - GIA DINH ong inox SCH10
+const ONG = { 200: [0.1095, 0.2027], 65: [0.0381, 0.0688], 50: [0.0302, 0.0545], 40: [0.0241, 0.0430], 80: [0.0445, 0.0828] };
+
+/* =====================================================================
+   2. RENDERER / SCENE / CAMERA / ANH SANG
+   ===================================================================== */
+const vungVe = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+vungVe.appendChild(renderer.domElement);
+const nhanRenderer = new CSS2DRenderer();
+nhanRenderer.setSize(innerWidth, innerHeight);
+Object.assign(nhanRenderer.domElement.style, { position: 'absolute', top: '0', left: '0', pointerEvents: 'none' });
+vungVe.appendChild(nhanRenderer.domElement);
+
+const MAU_NEN = 0x1c2530;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(MAU_NEN);
+scene.fog = new THREE.FogExp2(MAU_NEN, 0.012);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 300);
+camera.position.set(-5, 5, 10);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(X_GIUA, 0.9, 0);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 0.05; controls.maxDistance = 80;
+controls.screenSpacePanning = true;
+controls.mouseButtons.MIDDLE = -1;      // chuot giua: zoom kieu CAD tu xu ly (muc 14)
+
+scene.add(new THREE.HemisphereLight(0xdfe8f2, 0x2a2f35, 0.9));
+const denChinh = new THREE.DirectionalLight(0xffffff, 2.2);
+denChinh.position.set(X_GIUA - 4, 14, 9); denChinh.target.position.set(X_GIUA, 0, -0.6);
+denChinh.castShadow = true; denChinh.shadow.mapSize.set(4096, 2048);
+Object.assign(denChinh.shadow.camera, { left: -13, right: 13, top: 9, bottom: -9, near: 1, far: 50 });
+denChinh.shadow.bias = -0.0005;
+scene.add(denChinh, denChinh.target);
+const denPhu = new THREE.DirectionalLight(0xcfe0ff, 0.6); denPhu.position.set(X_GIUA + 5, 6, -9); scene.add(denPhu);
+const denTruoc = new THREE.DirectionalLight(0xffffff, 0.5); denTruoc.position.set(X_GIUA, 2, 12); scene.add(denTruoc);
+
+/* =====================================================================
+   3. TEXTURE TU CANVAS + VAT LIEU
+   ===================================================================== */
+function taoCanvas(w, h, ve) { const c = document.createElement('canvas'); c.width = w; c.height = h; ve(c.getContext('2d'), w, h); return c; }
+function taoTex(canvas, rx, ry) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+const cvXuoc = taoCanvas(256, 256, (g, w, h) => {
+  g.fillStyle = '#e6e8ea'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1400; i++) {
+    const v = 200 + Math.random() * 55 | 0;
+    g.strokeStyle = `rgba(${v},${v},${v + 3},0.35)`;
+    const y = Math.random() * h, x = Math.random() * w;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 40 + Math.random() * 160, y); g.stroke();
+  }
+});
+// Gach cheo mat cat (giong ky hieu ban ve)
+const cvCach = taoCanvas(64, 64, (g, w, h) => {
+  g.fillStyle = '#efb3a8'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#c0392b'; g.lineWidth = 2.2;
+  for (let i = -w; i < 2 * w; i += 16) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke();
+    g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke();
+  }
+});
+// Luoi chan cho gom dau
+const cvLuoiChan = taoCanvas(64, 64, (g, w, h) => {
+  g.fillStyle = '#20262b'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#b8c0c7'; g.lineWidth = 3;
+  for (let i = 0; i <= w; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+});
+// Bo tam bon trao doi nhiet (song tam)
+const cvTam = taoCanvas(64, 64, (g, w, h) => {
+  for (let i = 0; i < w; i += 4) { g.fillStyle = (i / 4) % 2 ? '#8f989f' : '#c9d0d6'; g.fillRect(i, 0, 4, h); }
+});
+const cvHat = taoCanvas(32, 32, (g, w, h) => {
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+
+const texXuoc = taoTex(cvXuoc, 4, 1);
+const vlInox = new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 0.88, roughness: 0.3, map: texXuoc });
+const vlInoxToi = new THREE.MeshStandardMaterial({ color: 0x8e969d, metalness: 0.85, roughness: 0.38, map: texXuoc });
+const vlKhung = new THREE.MeshStandardMaterial({ color: 0x7d858c, metalness: 0.8, roughness: 0.45 });
+const vlVach = new THREE.MeshStandardMaterial({ color: 0xd6dce2, metalness: 0.7, roughness: 0.18, transparent: true,
+  opacity: CH.macDinh.doTrong, depthWrite: false, side: THREE.DoubleSide, map: texXuoc });
+const vlChup = vlVach.clone();
+const vlChupSau = new THREE.MeshStandardMaterial({ color: 0xb9c1c8, metalness: 0.8, roughness: 0.3, map: texXuoc, side: THREE.DoubleSide });
+const vlTrongChao = new THREE.MeshStandardMaterial({ color: 0x8a939b, metalness: 0.85, roughness: 0.35, map: texXuoc });
+const vlOngDau = new THREE.MeshStandardMaterial({ color: 0xd9dde1, metalness: 0.9, roughness: 0.25 });
+// Ong chinh DN200 ve trong suot de thay loi dau chay ben trong (kieu hien thi C, Lucas 06/12 22:44)
+const vlOngKinh = new THREE.MeshStandardMaterial({ color: 0xdfe6ec, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+const vlBaoOn = new THREE.MeshStandardMaterial({ color: 0xc5cbd1, metalness: 0.55, roughness: 0.45 });
+const vlCam = new THREE.MeshStandardMaterial({ color: 0xF37021, roughness: 0.45, emissive: 0x5a2000 });
+const vlTrang = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.4 });
+const vlDo = new THREE.MeshStandardMaterial({ color: 0xc62828, metalness: 0.2, roughness: 0.5 });
+const vlDen = new THREE.MeshBasicMaterial({ color: 0x0a0a0a });
+const vlGang = new THREE.MeshStandardMaterial({ color: 0x3d4247, metalness: 0.6, roughness: 0.5 });
+const vlSan = new THREE.MeshStandardMaterial({ color: 0x3b4744, roughness: 0.75, metalness: 0.05 });
+const vlVang = new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.6 });
+const vlVachSan = vlVang.clone();           // vach son san (khong bi mat cat)
+const vlMotor = new THREE.MeshStandardMaterial({ color: 0x2f5f8f, roughness: 0.5, metalness: 0.4 });
+const vlXanhLa = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.5, metalness: 0.3 });
+const vlTamTDN = new THREE.MeshStandardMaterial({ map: taoTex(cvTam, 40, 1), metalness: 0.8, roughness: 0.35 });
+const vlLuoiChan = new THREE.MeshStandardMaterial({ map: taoTex(cvLuoiChan, 4, 3), metalness: 0.7, roughness: 0.4 });
+const vlDau = new THREE.MeshStandardMaterial({ color: 0xd08a12, roughness: 0.12, metalness: 0.0, transparent: true, opacity: 0.55,
+  depthWrite: false, side: THREE.DoubleSide, emissive: 0x3a1c00 });
+const vlInoxHaiMat = vlInox.clone(); vlInoxHaiMat.side = THREE.DoubleSide;
+const matPhangCat = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e4);   // mat cat chung (muc 14)
+const matPhangLat = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e4);  // mat thu 2 cho che do lat mong (chi cat X)
+const DS_MP = [matPhangCat, matPhangLat];
+const DS_MP_STENCIL = [matPhangCat];
+function apDungDoTrong(v) {
+  for (const m of [vlVach, vlChup]) { m.opacity = v; m.transparent = v < 0.99; m.depthWrite = v >= 0.99; m.needsUpdate = true; }
+}
+
+/* =====================================================================
+   4. HAM DUNG HINH
+   ===================================================================== */
+const _Y = new THREE.Vector3(0, 1, 0);
+const dsKhoiCat = [];     // khoi kin (tam ton) -> to gach khi cat
+function hop(w, h, d, x, y, z, mat, cha = scene, bong = false) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = bong; m.receiveShadow = true; cha.add(m); return m;
+}
+function hopTon(w, h, d, x, y, z, mat, cha = scene) { const m = hop(w, h, d, x, y, z, mat, cha, true); dsKhoiCat.push(m); return m; }
+function ong(a, b, r, mat, cha = scene, bong = false, mo = false) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 20, 1, mo), mat);
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(_Y, B.clone().sub(A).normalize());
+  m.castShadow = bong; cha.add(m); return m;
+}
+// Doan tam nghieng A -> B trong mat phang x-y
+function tamNghieng(xa, ya, xb, yb, rongZ, day, z, mat, cha = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(xb - xa, yb - ya), day, rongZ), mat);
+  m.position.set((xa + xb) / 2, (ya + yb) / 2, z); m.rotation.z = Math.atan2(yb - ya, xb - xa); m.castShadow = true; m.receiveShadow = true; cha.add(m); return m;
+}
+function khop(p, r, mat, cha = scene) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), mat); m.position.set(...p); cha.add(m); return m; }
+function tuyenOng(diem, r, mat, cha = scene) {
+  for (let i = 0; i < diem.length - 1; i++) ong(diem[i], diem[i + 1], r, mat, cha, true);
+  for (let i = 1; i < diem.length - 1; i++) khop(diem[i], r * 1.06, mat, cha);
+}
+function daiTuyen(diem) { let s = 0; for (let i = 0; i < diem.length - 1; i++) s += Math.hypot(diem[i + 1][0] - diem[i][0], diem[i + 1][1] - diem[i][1], diem[i + 1][2] - diem[i][2]); return s; }
+// Ong dau: ve + cong the tich dau trong ong
+const THE_TICH_ONG = { 200: 0, 65: 0, 50: 0, 40: 0 };
+const DS_ONG200 = [];                                   // cac tuyen DN200 -> ve loi dau chay (muc 12c)
+function ongDau(diem, dn, mat) {
+  if (dn === 200) DS_ONG200.push(diem);
+  tuyenOng(diem, ONG[dn][0], mat || (dn === 200 ? vlOngKinh : vlOngDau));
+  THE_TICH_ONG[dn] += daiTuyen(diem) * Math.PI * ONG[dn][1] ** 2 / 4;
+}
+function mat_bich(p, r, huong, mat = vlKhung) {     // mat bich: huong = 'x' | 'y' | 'z'
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.45, r * 1.45, 0.022, 24), mat);
+  if (huong === 'x') t.rotation.z = Math.PI / 2; else if (huong === 'z') t.rotation.x = Math.PI / 2;
+  t.position.set(...p); scene.add(t); return t;
+}
+// Van tay: than + vo lang huong (dz)
+function vanTay(x, y, z, r = 0.06, huong = 1) {
+  khop([x, y, z], r, vlGang);
+  ong([x, y, z], [x, y, z + huong * (r + 0.09)], 0.008, vlKhung);
+  const t = new THREE.Mesh(new THREE.TorusGeometry(r * 1.3, 0.009, 8, 24), vlDo);
+  t.position.set(x, y, z + huong * (r + 0.095)); scene.add(t);
+}
+// Dong ho ap suat
+function dongHo(x, y, z, r = 0.04, huong = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = huong > 0 ? 0 : Math.PI; scene.add(g);
+  const v = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.12, 0.02, 24), vlGang); v.rotation.x = Math.PI / 2; g.add(v);
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), vlTrang); m.position.z = 0.0105; g.add(m);
+  const kim = new THREE.Mesh(new THREE.BoxGeometry(0.003, r * 0.85, 0.002), vlDo);
+  kim.geometry.translate(0, r * 0.38, 0); kim.position.z = 0.012; g.add(kim);
+  return kim;
+}
+function datKim(kim, tyLe) { kim.rotation.z = 2.2 - Math.min(1, Math.max(0, tyLe)) * 4.4; }
+const dsNhan = [];
+function nhan(html, x, y, z, lop = 'nhan') {
+  const div = document.createElement('div'); div.className = lop; div.innerHTML = html;
+  const o = new CSS2DObject(div); o.position.set(x, y, z); scene.add(o); dsNhan.push(o); return o;
+}
+const mm = v => Math.round(v * 1000).toLocaleString('vi-VN');
+const so = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+
+/* =====================================================================
+   5. NEN XUONG + THUOC DO
+   ===================================================================== */
+const san = new THREE.Mesh(new THREE.PlaneGeometry(50, 30), vlSan);
+san.position.x = X_GIUA; san.rotation.x = -Math.PI / 2; san.receiveShadow = true; scene.add(san);
+for (const z of [-3.4, 1.9]) {
+  const v = new THREE.Mesh(new THREE.PlaneGeometry(L + 6, 0.08), vlVachSan);
+  v.rotation.x = -Math.PI / 2; v.position.set(X_GIUA, 0.003, z); scene.add(v);
+}
+{
+  const zT = 1.35;
+  const nen = new THREE.Mesh(new THREE.PlaneGeometry(L, 0.12), new THREE.MeshBasicMaterial({ color: 0x101418 }));
+  nen.rotation.x = -Math.PI / 2; nen.position.set(L / 2, 0.004, zT); scene.add(nen);
+  const pts = [];
+  for (let x = 0; x <= L + 1e-6; x += 0.25) { const dai = Math.abs(x - Math.round(x)) < 1e-6 ? 0.22 : 0.08; pts.push(x, 0.006, zT - 0.06, x, 0.006, zT - 0.06 + dai); }
+  pts.push(0, 0.006, zT - 0.06, L, 0.006, zT - 0.06);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffd54a })));
+  for (let m = 0; m <= L; m += 1) nhan(`${m} m`, m, 0.02, zT + 0.28, 'nhanThuoc');
+  nhan(`Miệng chảo ${mm(L)} mm (mũi thuyền → mũi thuyền)`, L / 2, 0.02, zT + 0.7, 'nhanKichThuoc');
+  // vach danh dau vi tri lam tren san
+  const pl = [];
+  for (const x of X_LAM) pl.push(x, 0.006, zT - 0.06, x, 0.006, zT + 0.45);
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(pl, 3));
+  scene.add(new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ color: 0xF37021 })));
+}
+
+/* =====================================================================
+   6. CHAO CHIEN HINH THUYEN
+      - Thanh 2 ben: tam hinh thang (mieng 17 m, day 15,4 m, cao 260) dun day ton; thanh truoc trong suot (mo duoc)
+      - 2 tam doc mui thuyen; day phang chia doan, chua khe 4 lam + mieng bon cao
+   ===================================================================== */
+const nhomMatTruoc = new THREE.Group(); scene.add(nhomMatTruoc);       // an khi "Mo thanh truoc"
+function thanhBen(s) {
+  const sh = new THREE.Shape([new THREE.Vector2(0, Y_MIENG), new THREE.Vector2(L, Y_MIENG), new THREE.Vector2(X1_DAY, Y_DAY - CH.dayTonDay),
+    new THREE.Vector2(X0_DAY, Y_DAY - CH.dayTonDay)]);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false });
+  const m = new THREE.Mesh(g, s < 0 ? vlTrongChao : vlVach);
+  m.position.z = s < 0 ? -HZ - T : HZ;
+  m.castShadow = s < 0; m.receiveShadow = true;
+  if (s > 0) { m.renderOrder = 10; nhomMatTruoc.add(m); } else scene.add(m);
+  dsKhoiCat.push(m);
+  return m;
+}
+thanhBen(-1); thanhBen(1);
+// 2 tam doc mui thuyen (tam doc tinh tu mat trong, day ton ve phia ngoai)
+{
+  const nx = Math.sin(GOC_DOC), ny = Math.cos(GOC_DOC);   // phap tuyen ra ngoai (xuong duoi) cua doc dau
+  const m1 = tamNghieng(0, Y_MIENG, X0_DAY, Y_DAY, 2 * HZ, T, 0, vlTrongChao); m1.position.x -= nx * T / 2; m1.position.y -= ny * T / 2;
+  const m2 = tamNghieng(X1_DAY, Y_DAY, L, Y_MIENG, 2 * HZ, T, 0, vlTrongChao); m2.position.x += nx * T / 2; m2.position.y -= ny * T / 2;
+  dsKhoiCat.push(m1, m2);
+}
+// Day phang: chia doan quanh khe lam + mieng bon cao
+const KHE = CH.lam.map((l, i) => [X_LAM[i] - l.khe / 2000, X_LAM[i] + l.khe / 2000]);
+const dsHo = [...KHE, [X_BC0, X_BC1]].sort((a, b) => a[0] - b[0]);
+{
+  let x = X0_DAY;
+  const doan = [];
+  for (const [a, b] of dsHo) { if (a > x + 1e-4) doan.push([x, Math.min(a, X1_DAY)]); x = Math.max(x, b); }
+  if (x < X1_DAY - 1e-4) doan.push([x, X1_DAY]);
+  for (const [a, b] of doan) hopTon(b - a, CH.dayTonDay, 2 * HZ, (a + b) / 2, Y_DAY - CH.dayTonDay / 2, 0, vlTrongChao);
+}
+// Gờ mieng chao (thep goc) 2 ben
+for (const s of [-1, 1]) hop(L + 0.04, 0.012, 0.06, L / 2, Y_MIENG + 0.006, s * (HZ + 0.03), vlKhung, scene, true);
+// Bau lam (hop phan phoi duoi khe, chay suot be ngang chao) + mieng khe toi
+const BL = CH.bauLam;
+X_LAM.forEach((x) => {
+  hopTon(BL.rong, BL.cao, 2 * HZ, x, Y_DAY - CH.dayTonDay - BL.cao / 2, 0, vlInoxToi);
+  hop(0.03, 0.002, 2 * HZ - 0.01, x, Y_DAY - CH.dayTonDay + 0.0005, 0, vlDen);    // long khe nhin tu tren
+});
+// Bon cao mi (hoc ngang hep duoi day) - xich cao keo mi vun / mi chay theo be ngang, len mang nghieng ra phia truoc -> thung
+const Y_DAY_BC = Y_DAY - CH.sauBonCao;
+{
+  const xm = X_BC_TAM, w = X_BC1 - X_BC0;
+  for (const x of [X_BC0 - T / 2, X_BC1 + T / 2]) hopTon(T, CH.sauBonCao, 2 * HZ, x, Y_DAY - CH.sauBonCao / 2, 0, vlTrongChao);
+  hopTon(w + 2 * T, T, 2 * HZ, xm, Y_DAY_BC - T / 2, 0, vlTrongChao);
+  hopTon(w + 2 * T, CH.sauBonCao + T, T, xm, Y_DAY - (CH.sauBonCao + T) / 2, -HZ - T / 2, vlTrongChao);
+  const tr = hop(w + 2 * T, CH.sauBonCao + T, T, xm, Y_DAY - (CH.sauBonCao + T) / 2, HZ + T / 2, vlVach, nhomMatTruoc); tr.renderOrder = 10; dsKhoiCat.push(tr);
+}
+// Xa day chao (2 dau) - GIA DINH
+for (const x of [X0_DAY + 0.35, X1_DAY - 0.35]) {
+  ong([x, Y_DAY - CH.dayTonDay, 0.55], [x, 0.42, 0.55], 0.025, vlInoxToi);
+  vanTay(x, 0.42, 0.55, 0.035, 1);
+}
+// Mieng hut bom tuan hoan o day bon cao, sat thanh sau (THAT: hut ngay tai bon cao) + gio luoi chan
+const Z_GOM = -HZ + 0.11, R200 = ONG[200][0];       // ngoai vung xich chen (z = +-0,49)
+{
+  const lc = new THREE.Mesh(new THREE.BoxGeometry(CH.rongBonCao - 0.04, 0.12, 0.18), vlLuoiChan);
+  lc.position.set(X_GOM, Y_DAY_BC + 0.06, Z_GOM); scene.add(lc);
+}
+// Nhiet ke 2 ben moi lam (THAT: "nhiet 2 ben lam dau") - dat ngay sau lam 0,15 m, sat day
+const dsNhanHmi = [];
+X_LAM.forEach((x, i) => {
+  for (const s of [-1, 1]) {
+    const z0 = s * (HZ + T), xt = x + 0.15, yt = Y_DAY + 0.04;
+    ong([xt, yt, z0 - s * 0.06], [xt, yt, z0 + s * 0.08], 0.006, vlInoxToi);
+    hop(0.05, 0.05, 0.04, xt, yt, z0 + s * 0.1, vlXanhLa);
+    dsNhanHmi.push({ o: nhan('', xt, yt + 0.09, z0 + s * 0.16, 'nhanHmi'), lam: i, ben: s < 0 ? 0 : 1 });
+  }
+});
+
+/* =====================================================================
+   7. DAU TRONG CHAO (khoi trong suot theo muc dau) - dung lai khi doi muc
+   ===================================================================== */
+const nhomDau = new THREE.Group(); scene.add(nhomDau);
+function xBoTheoMuc(h) { const d = DAI_DOC * Math.min(h, CH.caoChao) / CH.caoChao; return [X0_DAY - d, X1_DAY + d]; }
+function xayDau() {
+  nhomDau.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  nhomDau.clear();
+  const h = Math.min(CH.mucDau, CH.caoChao - 0.002), [xa, xb] = xBoTheoMuc(h);
+  const sh = new THREE.Shape([new THREE.Vector2(X0_DAY, Y_DAY), new THREE.Vector2(X1_DAY, Y_DAY), new THREE.Vector2(xb, Y_DAY + h), new THREE.Vector2(xa, Y_DAY + h)]);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 2 * HZ - 0.004, bevelEnabled: false });
+  g.translate(0, 0, -HZ + 0.002);
+  const m = new THREE.Mesh(g, vlDau); m.renderOrder = 8; m.userData.boQua = true; nhomDau.add(m);
+  // hoc bon cao: noi gom dau cho bom tuan hoan hut -> luon day dau (THAT Lucas 06/12 22:44)
+  const mb = new THREE.Mesh(new THREE.BoxGeometry(X_BC1 - X_BC0 - 0.004, CH.sauBonCao - 0.002, 2 * HZ - 0.004), vlDau);
+  mb.position.set(X_BC_TAM, Y_DAY - CH.sauBonCao / 2, 0); mb.renderOrder = 8; mb.userData.boQua = true; nhomDau.add(mb);
+  if (typeof vlMatDau !== 'undefined') {                                   // mat dau song (muc 19b)
+    const md = new THREE.Mesh(new THREE.PlaneGeometry(xb - xa, 2 * HZ - 0.006), vlMatDau);
+    md.rotation.x = -Math.PI / 2; md.position.set((xa + xb) / 2, Y_DAY + h + 0.0015, 0); md.renderOrder = 9; md.userData.boQua = true; md.userData.matDau = true; nhomDau.add(md);
+  }
+}
+// The tich dau (m3): trong chao theo muc + bon cao + bau lam + ho gom + ong (theo chieu dai ve)
+function theTichDauChao(h) {
+  const tietDien = CH.daiDay * h + DAI_DOC * h * h / CH.caoChao;        // hinh thang: day + 2 tam giac doc
+  return tietDien * 2 * HZ;
+}
+const V_BON_CAO = (X_BC1 - X_BC0) * CH.sauBonCao * 2 * HZ, V_BAU_LAM = 4 * BL.rong * BL.cao * 2 * HZ, V_HO_GOM = 0;
+
+/* =====================================================================
+   8. CHAN MAY
+      Dam doc 2 ben (z = +-0,80) cao 0,60 m, cot o cac vi tri tranh cum ong chia lam / bon cao / gom dau;
+      tru do tu dam len day chao (hoac mat duoi doc mui thuyen). De trong phia duoi cho nhanh hoi xich chen (buoc 2).
+   ===================================================================== */
+const Z_DAM = 0.80, Y_DAM = 0.60;
+const X_COT = [0.45, 1.6, 4.4, 5.8, 8.4, 12.2, 13.8, 15.1, 16.55];   // GIA DINH
+function yDuoiChao(x) {                                    // mat duoi chao tai x (day hoac doc)
+  if (x < X0_DAY) return Y_DAY + (X0_DAY - x) / DAI_DOC * CH.caoChao - T;
+  if (x > X1_DAY) return Y_DAY + (x - X1_DAY) / DAI_DOC * CH.caoChao - T;
+  return Y_DAY - CH.dayTonDay;
+}
+for (const s of [-1, 1]) hop(X_COT[X_COT.length - 1] - X_COT[0] + 0.1, 0.08, 0.06, (X_COT[0] + X_COT[X_COT.length - 1]) / 2, Y_DAM - 0.04, s * Z_DAM, vlKhung, scene, true);
+for (const x of X_COT) {
+  for (const s of [-1, 1]) {
+    hop(0.08, Y_DAM - 0.08, 0.08, x, (Y_DAM - 0.08) / 2 + 0.03, s * Z_DAM, vlKhung, scene, true);
+    ong([x, 0.03, s * Z_DAM], [x, 0, s * Z_DAM], 0.05, vlGang);
+    const yt = yDuoiChao(x);
+    hop(0.05, yt - Y_DAM, 0.05, x, (yt + Y_DAM) / 2, s * (HZ - 0.03), vlKhung, scene, true);
+    hop(0.05, 0.05, Z_DAM - HZ + 0.06, x, Y_DAM - 0.025, s * (Z_DAM + HZ - 0.03) / 2, vlKhung);
+  }
+  hop(0.06, 0.06, 2 * Z_DAM, x, 0.12, 0, vlKhung, scene, true);          // dam ngang thap (de trong cho nhanh hoi xich chen)
+}
+
+/* =====================================================================
+   9. MACH DAU CAP: HEADER DN200 (phia sau) -> 8 VAN THANH PHAN DN65 -> ONG CHIA 1 -> 2 -> 4 -> BAU LAM -> KHE
+      Moi lam 2 van: van TRAI cap nua phia sau (-Z), van PHAI cap nua phia truoc (+Z) (THAT: "van 1 trai, van 2 phai")
+      Cum ong chia nam duoi day, phia truoc (dau vao) cua bau lam (theo anh ban ve ong chia)
+   ===================================================================== */
+const Z_VAN = -1.10, Y_HEADER = Y_MIENG + 0.30, Y_ONG_CHIA = Y_DAY - CH.dayTonDay - BL.cao * 0.55;
+const R65 = ONG[65][0], R50 = ONG[50][0], R40 = ONG[40][0];
+const dsVan = [];           // { lam, ben, x, duongDi: [[...4 tuyen]] }
+const dsNhanVan = [];
+// So chan ong vao bau lam (THAT 8/lam) chia deu be ngang
+const Z_CHAN = Array.from({ length: CH.soOngVaoLam }, (_, k) => -HZ + 0.06 + (k + 0.5) * (2 * HZ - 0.12) / CH.soOngVaoLam);
+function vanDieuKhien(x, y, z) {               // van dieu khien DN65 + bo truyen dong khi nen (dau cam) quay ra phia sau
+  const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  const than = new THREE.Mesh(new THREE.SphereGeometry(0.06, 18, 12), vlGang); than.scale.set(1, 1.2, 1); g.add(than);
+  for (const dy of [-0.075, 0.075]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.018, 20), vlKhung); b.position.y = dy; g.add(b); }
+  const co = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 10), vlKhung); co.rotation.x = Math.PI / 2; co.position.z = -0.1; g.add(co);
+  const dn = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.09, 24), vlCam); dn.rotation.x = Math.PI / 2; dn.position.z = -0.21; g.add(dn);
+  const nap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), vlCam); nap.rotation.x = -Math.PI / 2; nap.position.z = -0.255; nap.scale.set(1, 1, 0.35); g.add(nap);
+  return g;
+}
+X_LAM.forEach((xL, i) => {
+  const xh = xL - BL.rong / 2;                         // mat truoc bau lam
+  for (const ben of [0, 1]) {                          // 0 = trai (phia sau), 1 = phai (phia truoc)
+    const chan = ben === 0 ? Z_CHAN.slice(0, 4) : Z_CHAN.slice(4);
+    const xTruc = xh - (ben === 0 ? 0.45 : 0.65);      // ong DN65 tu van xuong cum chia (2 ong lech nhau theo x)
+    const zY = (chan[0] + chan[3]) / 2, zU = [(chan[0] + chan[1]) / 2, (chan[2] + chan[3]) / 2];
+    const y = Y_ONG_CHIA, yVan = (Y_HEADER + y) / 2 + 0.05;
+    // DN65: header -> van -> xuong -> chay theo z vao duoi chao -> den diem chia Y
+    ongDau([[xTruc, Y_HEADER, Z_VAN], [xTruc, y, Z_VAN], [xTruc, y, zY], [xh - 0.36, y, zY]], 65);
+    vanDieuKhien(xTruc, yVan, Z_VAN);
+    // DN50: Y -> 2 chu U ; DN40: moi U -> 2 chan vao bau lam
+    const duongDi = [];
+    for (let u = 0; u < 2; u++) {
+      ongDau([[xh - 0.36, y, zY], [xh - 0.22, y, zU[u]]], 50);
+      for (let c = 0; c < 2; c++) {
+        const zc = chan[2 * u + c];
+        ongDau([[xh - 0.22, y, zU[u]], [xh - 0.12, y, zc], [xh, y, zc]], 40);
+        duongDi.push([[xTruc, Y_HEADER, Z_VAN], [xTruc, y, Z_VAN], [xTruc, y, zY], [xh - 0.36, y, zY], [xh - 0.22, y, zU[u]],
+          [xh - 0.12, y, zc], [xL, y, zc], [xL, Y_DAY + 0.004, zc]]);
+      }
+      khop([xh - 0.22, y, zU[u]], R50 * 1.15, vlOngDau);
+    }
+    khop([xh - 0.36, y, zY], R65 * 1.1, vlOngDau);
+    mat_bich([xTruc, Y_HEADER - 0.16, Z_VAN], R65, 'y');
+    dsVan.push({ lam: i, ben, x: xTruc, duongDi });
+    dsNhanVan.push(nhan('', xTruc, yVan + 0.17, Z_VAN - 0.3));
+  }
+});
+// Header DN200 doc may phia sau (cap dau nong tu bon trao doi nhiet)
+const X_HD0 = Math.min(...dsVan.map(v => v.x)) - 0.15, X_HD1 = Math.max(...dsVan.map(v => v.x)) + 0.15;
+ongDau([[X_HD0, Y_HEADER, Z_VAN], [X_HD1, Y_HEADER, Z_VAN]], 200);
+for (const x of [X_HD0, X_HD1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(R200, 20, 12), vlOngKinh); n.scale.set(0.45, 1, 1); n.position.set(x, Y_HEADER, Z_VAN); scene.add(n); }
+// Gia treo header (bat len cot chan phia sau)
+for (let x = X_HD0 + 0.6; x < X_HD1; x += 2.4) {
+  hop(0.06, Y_HEADER - 0.15, 0.06, x, (Y_HEADER - 0.15) / 2, Z_VAN - 0.22, vlKhung, scene, true);
+  hop(0.06, 0.05, 0.3, x, Y_HEADER - R200 - 0.03, Z_VAN - 0.08, vlKhung);
+  ong([x, 0.02, Z_VAN - 0.22], [x, 0, Z_VAN - 0.22], 0.04, vlGang);
+}
+
+/* =====================================================================
+   10. MACH DAU HOI + BOM + BON TRAO DOI NHIET + HOI
+       Ho gom (sat thanh sau) -> DN200 xuong -> bon loc -> bom 45 kW -> van + khop gian no -> bon trao doi nhiet tam
+       -> DN200 len header. Hoi 12 barg -> van dieu khien nhiet -> 7,5 barg vao bon -> bay hoi nuoc ngung.
+       Vi tri bom / bon / bon loc: GIA DINH (phia sau may, gan cho gom dau)
+   ===================================================================== */
+// Lucas 06/12 toi: bom tuan hoan hut ngay tai bon cao; bon trao doi nhiet dang bon tru dung tren chan (theo hinh), co tram van hoi + bay hoi
+const X_BOM = X_GOM + 0.9, Y_TRUC_BOM = 0.36;
+const Y_LUNG = CH.yTangLung, BTD = CH.bonTDN;
+// Bo xoan oc: buoc 1 vong (2 kenh + 2 tam) p; dien tich = 2 . dai tam . cao (2 tam, moi tam 1 mat hoi / 1 mat dau)
+const XO = (() => {
+  const p = BTD.kheHoi + BTD.kheDau + 2 * BTD.dayTam, daiTam = CH.dienTichTDN / (2 * BTD.caoXoan);
+  const rNgoai = Math.sqrt(daiTam * p / Math.PI + BTD.rLoi * BTD.rLoi);
+  return { p, daiTam, rNgoai, soVong: (rNgoai - BTD.rLoi) / p, vDau: daiTam * BTD.caoXoan * BTD.kheDau, vHoi: daiTam * BTD.caoXoan * BTD.kheHoi };
+})();
+if (2 * XO.rNgoai > BTD.duongKinh) console.warn('Bo xoan lon hon vo bon: kiem tra caoXoan / dayTam / rLoi');
+const R_BON = BTD.duongKinh / 2;
+const X_BON = X_GOM + 2.7, Z_BON = -2.75;                        // GIA DINH: tam bon tren tang lung, phia sau may
+const Z_BOM = Z_BON + 0.3;                                       // bom dat duoi tang lung, thang hang ong dau vao bon
+const Y_BON_DAY = Y_LUNG + BTD.chanCao, Y_BON_NOC = Y_BON_DAY + BTD.cao;
+const Y_DAU_VAO_BON = Y_BON_NOC - 0.25, X_DAU_VAO_BON = X_BON - Math.sqrt(R_BON * R_BON - (Z_BOM - Z_BON) ** 2);
+// Bon loc (hop co luoi chan can) truoc bom
+const X_LOC = X_GOM + 0.45;
+{
+  hop(0.5, 0.5, 0.5, X_LOC, 0.28, Z_BOM, vlInoxToi, scene, true);
+  hop(0.56, 0.04, 0.56, X_LOC, 0.55, Z_BOM, vlInox, scene, true);
+  for (const dz of [-0.18, 0.18]) ong([X_LOC - 0.12, 0.6, Z_BOM + dz], [X_LOC + 0.12, 0.6, Z_BOM + dz], 0.01, vlKhung);
+  for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) hop(0.04, 0.04, 0.04, X_LOC + dx, 0.02, Z_BOM + dz, vlKhung);
+}
+const DUONG_HOI = [[X_GOM, Y_DAY_BC - 0.02, Z_GOM], [X_GOM, Y_TRUC_BOM, Z_GOM], [X_LOC, Y_TRUC_BOM, Z_GOM], [X_LOC, Y_TRUC_BOM, Z_BOM + 0.25]];
+ongDau(DUONG_HOI, 200);
+const DUONG_HUT = [[X_LOC + 0.25, Y_TRUC_BOM, Z_BOM], [X_BOM - 0.13, Y_TRUC_BOM, Z_BOM]];
+ongDau(DUONG_HUT, 200);
+// Bom ly tam truc ngang + dong co 45 kW
+const nhomBom = new THREE.Group(); scene.add(nhomBom);
+let canhBom = null;
+{
+  hop(1.7, 0.08, 0.6, X_BOM + 0.62, 0.04, Z_BOM, vlKhung, scene, true);                    // be may
+  const vo = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.24, 32), vlXanhLa); vo.rotation.z = Math.PI / 2; vo.position.set(X_BOM, Y_TRUC_BOM, Z_BOM); vo.castShadow = true; nhomBom.add(vo);
+  hop(0.2, 0.08, 0.3, X_BOM, 0.12, Z_BOM, vlXanhLa);
+  ong([X_BOM + 0.12, Y_TRUC_BOM, Z_BOM], [X_BOM + 0.3, Y_TRUC_BOM, Z_BOM], 0.09, vlXanhLa);
+  hop(0.24, 0.24, 0.26, X_BOM + 0.42, Y_TRUC_BOM, Z_BOM, vlVang);
+  const mt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.95, 32), vlMotor); mt.rotation.z = Math.PI / 2; mt.position.set(X_BOM + 1.02, Y_TRUC_BOM, Z_BOM); mt.castShadow = true; nhomBom.add(mt);
+  for (let k = 0; k < 10; k++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.02), vlMotor); c.position.set(X_BOM + 1.0, Y_TRUC_BOM + 0.245 * Math.cos(k * 0.63), Z_BOM + 0.245 * Math.sin(k * 0.63)); nhomBom.add(c); }
+  ong([X_BOM + 1.49, Y_TRUC_BOM, Z_BOM], [X_BOM + 1.62, Y_TRUC_BOM, Z_BOM], 0.21, vlMotor);
+  hop(0.2, 0.18, 0.16, X_BOM + 1.05, Y_TRUC_BOM + 0.3, Z_BOM, vlMotor);
+  for (const dx of [0.7, 1.35]) hop(0.1, 0.12, 0.5, X_BOM + dx, 0.14, Z_BOM, vlMotor);
+  canhBom = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.34, 0.05), vlTrang); canhBom.position.set(X_BOM + 1.625, Y_TRUC_BOM, Z_BOM); scene.add(canhBom);
+}
+// Day: bom -> van -> khop gian no -> len tang lung -> vao hong bon (gan noc, phia dau line)
+const DUONG_DAY = [[X_BOM, Y_TRUC_BOM + 0.27, Z_BOM], [X_BOM, Y_DAU_VAO_BON, Z_BOM], [X_DAU_VAO_BON, Y_DAU_VAO_BON, Z_BOM]];
+ongDau(DUONG_DAY, 200);
+mat_bich([X_DAU_VAO_BON - 0.02, Y_DAU_VAO_BON, Z_BOM], R200, 'x');
+vanTay(X_BOM, 0.82, Z_BOM, 0.11, 1);
+mat_bich([X_BOM, 0.72, Z_BOM], R200, 'y'); mat_bich([X_BOM, 0.92, Z_BOM], R200, 'y');
+for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.TorusGeometry(R200 + 0.012, 0.014, 8, 28), vlInoxToi); b.rotation.x = Math.PI / 2; b.position.set(X_BOM, 1.0 + k * 0.03, Z_BOM); scene.add(b); }
+const kimDay = dongHo(X_BOM + 0.16, 1.1, Z_BOM + 0.02, 0.04, 1);
+ong([X_BOM + R200, 1.1, Z_BOM], [X_BOM + 0.16, 1.1, Z_BOM], 0.007, vlKhung);
+
+// ---- Bon trao doi nhiet: vo tru dung trong suot (thay ben trong) + bo tam (hoi ben trong tam, dau ben ngoai) ----
+const vlBon = new THREE.MeshStandardMaterial({ color: 0xc9cfd5, metalness: 0.7, roughness: 0.25, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, map: texXuoc });
+const vlOngHoiCam = new THREE.MeshStandardMaterial({ color: 0xd2833a, metalness: 0.5, roughness: 0.4 });          // ong hoi (mau theo hinh)
+const vlOngNgung = new THREE.MeshStandardMaterial({ color: 0xdcae7c, metalness: 0.4, roughness: 0.45 });         // ong nuoc ngung
+const vlVanXanh = new THREE.MeshStandardMaterial({ color: 0x3a46a8, metalness: 0.5, roughness: 0.4 });
+const vlXoan = new THREE.MeshStandardMaterial({ color: 0x8d979f, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide });
+const Y_GOP_HOI = Y_BON_NOC - 0.1, Y_GOP_NGUNG = Y_BON_DAY + 0.07;                  // buong phan phoi hoi (nap tren) / buong nuoc ngung (day)
+const Y_XOAN_DUOI = Y_BON_DAY + (BTD.cao - BTD.caoXoan) / 2, Y_XOAN_TREN = Y_XOAN_DUOI + BTD.caoXoan;
+const GOC_KHUYET = Math.atan2(-3.6, -2.6);                                           // khoet 1/4 phia goc nhin 7 de thay cac vong xoan
+const trongKhuyet = g => Math.abs(((g - GOC_KHUYET) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) < Math.PI / 4;
+const rXoan = (g, lech) => BTD.rLoi + lech + XO.p * g / (2 * Math.PI);
+function taoDaiXoan(lech) {                                                          // 1 tam cuon xoan Archimedes, cao caoXoan
+  const pos = [], idx = [], n = Math.ceil(XO.soVong * 90);
+  let truoc = -1;
+  for (let i = 0; i <= n; i++) {
+    const g = i / n * XO.soVong * 2 * Math.PI, r = rXoan(g, lech), k = pos.length / 3;
+    pos.push(Math.cos(g) * r, Y_XOAN_DUOI, Math.sin(g) * r, Math.cos(g) * r, Y_XOAN_TREN, Math.sin(g) * r);
+    if (truoc >= 0 && !trongKhuyet(g)) idx.push(truoc, truoc + 1, k + 1, truoc, k + 1, k);
+    truoc = k;
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, vlXoan); m.position.set(X_BON, 0, Z_BON); scene.add(m); return m;
+}
+function taoMatXoan(y) {                                                             // mat tren: to mau kenh hoi (xanh nhat) / kenh dau (vang cam)
+  const pos = [], col = [], n = Math.ceil(XO.soVong * 90), cH = new THREE.Color(0x9fd3ff), cD = new THREE.Color(0xe8a23a);
+  for (let i = 0; i < n; i++) {
+    const g0 = i / n * XO.soVong * 2 * Math.PI, g1 = (i + 1) / n * XO.soVong * 2 * Math.PI;
+    if (trongKhuyet(g0)) continue;
+    for (const [l0, l1, c] of [[BTD.dayTam, BTD.dayTam + BTD.kheHoi, cH], [2 * BTD.dayTam + BTD.kheHoi, XO.p, cD]]) {
+      const p = (g, l) => [Math.cos(g) * rXoan(g, l), y, Math.sin(g) * rXoan(g, l)];
+      const A = p(g0, l0), B = p(g0, l1), C = p(g1, l1), D = p(g1, l0);
+      for (const v of [A, B, C, A, C, D]) { pos.push(...v); col.push(c.r, c.g, c.b); }
+    }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.position.set(X_BON, 0, Z_BON); scene.add(m); return m;
+}
+{
+  const v = new THREE.Mesh(new THREE.CylinderGeometry(R_BON, R_BON, BTD.cao, 48, 1, true), vlBon); v.position.set(X_BON, (Y_BON_DAY + Y_BON_NOC) / 2, Z_BON); v.renderOrder = 10; scene.add(v);
+  for (const [y, sy] of [[Y_BON_NOC, 1], [Y_BON_DAY, -1]]) {
+    const n = new THREE.Mesh(new THREE.SphereGeometry(R_BON, 40, 8, 0, 2 * Math.PI, 0, Math.PI / 2), vlBon); n.scale.set(1, 0.12, 1); n.rotation.x = sy > 0 ? 0 : Math.PI; n.position.set(X_BON, y, Z_BON); n.renderOrder = 10; scene.add(n);
+    const vanh = new THREE.Mesh(new THREE.TorusGeometry(R_BON, 0.012, 6, 48), vlInox); vanh.rotation.x = Math.PI / 2; vanh.position.set(X_BON, y, Z_BON); scene.add(vanh);
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {                                // 4 chan bon
+    hop(0.1, BTD.chanCao + 0.15, 0.1, X_BON + sx * R_BON * 0.72, Y_LUNG + (BTD.chanCao + 0.15) / 2, Z_BON + sz * R_BON * 0.72, vlInox, scene, true);
+    hop(0.22, 0.015, 0.22, X_BON + sx * R_BON * 0.72, Y_LUNG + 0.008, Z_BON + sz * R_BON * 0.72, vlInox);
+  }
+  // bo xoan oc: tam A (lech 0) va tam B (lech day tam + khe hoi) cuon xen ke -> kenh hoi 10 mm / kenh dau 18 mm
+  taoDaiXoan(0); taoDaiXoan(BTD.dayTam + BTD.kheHoi);
+  taoMatXoan(Y_XOAN_TREN + 0.002);
+  const loi = new THREE.Mesh(new THREE.CylinderGeometry(BTD.rLoi, BTD.rLoi, BTD.caoXoan, 28, 1, true), vlXoan); loi.position.set(X_BON, (Y_XOAN_DUOI + Y_XOAN_TREN) / 2, Z_BON); scene.add(loi);
+  ong([X_BON, Y_XOAN_DUOI, Z_BON], [X_BON, Y_BON_DAY, Z_BON], R200 * 0.95, vlOngDau);                 // loi dau ra xuong day
+  ong([X_BON, Y_GOP_HOI, Z_BON], [X_BON, Y_BON_NOC + 0.12, Z_BON], 0.045, vlOngHoiCam);
+  mat_bich([X_BON, Y_BON_NOC + 0.13, Z_BON], 0.045, 'y');
+  // van an toan (xanh) tren vai bon
+  const xa = X_BON + R_BON * 0.55, za = Z_BON + R_BON * 0.55;
+  ong([xa, Y_BON_NOC, za], [xa, Y_BON_NOC + 0.18, za], 0.03, vlInox);
+  hop(0.09, 0.12, 0.09, xa, Y_BON_NOC + 0.24, za, vlVanXanh, scene, true);
+  ong([xa, Y_BON_NOC + 0.3, za], [xa, Y_BON_NOC + 0.5, za], 0.022, vlVanXanh);
+  ong([xa, Y_BON_NOC + 0.24, za], [xa + 0.15, Y_BON_NOC + 0.24, za], 0.025, vlInox);
+}
+// Dau nong ra: day bon (giua) -> xuong qua san tang lung -> header DN200
+const DUONG_RA = [[X_BON, Y_BON_DAY, Z_BON], [X_BON, Y_HEADER, Z_BON], [X_BON, Y_HEADER, Z_VAN]];
+ongDau(DUONG_RA, 200);
+mat_bich([X_BON, Y_BON_DAY - 0.1, Z_BON], R200, 'y');
+khop([X_BON, Y_HEADER, Z_VAN], R200 * 1.08, vlOngKinh);
+const X_TEE = X_BON;
+const kimRa = dongHo(X_BON + 0.18, Y_BON_DAY - 0.4, Z_BON, 0.04, 1);
+ong([X_BON + R200, Y_BON_DAY - 0.4, Z_BON], [X_BON + 0.18, Y_BON_DAY - 0.4, Z_BON], 0.007, vlKhung);
+// The tich dau trong bon = kenh dau xoan + loi trung tam (TINH theo kich thuoc xoan)
+CH.theTichTDN = XO.vDau + Math.PI * BTD.rLoi * BTD.rLoi * BTD.caoXoan;
+
+// ---- Tram van hoi (theo hinh): 12 barg -> van -> loc Y -> van -> VAN DIEU KHIEN NHIET -> van -> len noc bon; nhanh tat co van cau ----
+const R_HOI = ONG[80][0], Z_MF = Z_BON + R_BON + 0.15, Y_MF = Y_LUNG + 0.75, X_MF0 = X_BON - 1.75, X_MF1 = X_BON + R_BON + 0.2;
+function vanDung(x, y, z, r = 0.05, mat = vlVanXanh, tay = true) {    // van tay chan / cau: than + 2 bich + vo lang nam ngang phia tren
+  khop([x, y, z], r, mat);
+  for (const dx of [-r * 1.1, r * 1.1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.25, r * 1.25, 0.018, 20), vlGang); b.rotation.z = Math.PI / 2; b.position.set(x + dx, y, z); scene.add(b); }
+  if (tay) {
+    ong([x, y, z], [x, y + r + 0.1, z], 0.008, vlKhung);
+    const t = new THREE.Mesh(new THREE.TorusGeometry(r * 1.2, 0.009, 8, 24), vlVanXanh); t.rotation.x = Math.PI / 2; t.position.set(x, y + r + 0.1, z); scene.add(t);
+  }
+}
+function locY(x, y, z, mat = vlVanXanh) { khop([x, y, z], 0.05, mat); ong([x, y, z], [x + 0.06, y - 0.12, z], 0.035, mat); }
+function dongHoOng(x, y, z) { ong([x, y, z], [x, y + 0.18, z], 0.008, vlKhung); const t = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 6, 16), vlKhung); t.position.set(x, y + 0.1, z); scene.add(t); return dongHo(x, y + 0.24, z + 0.012, 0.04, 1); }
+const TUYEN_HOI_VAO = [[X_MF0, Y_LUNG + 3.6, Z_MF], [X_MF0, Y_MF, Z_MF], [X_MF1, Y_MF, Z_MF], [X_MF1, Y_BON_NOC + 0.35, Z_MF], [X_MF1, Y_BON_NOC + 0.35, Z_BON],
+  [X_BON, Y_BON_NOC + 0.35, Z_BON], [X_BON, Y_BON_NOC + 0.13, Z_BON]];
+tuyenOng(TUYEN_HOI_VAO, R_HOI, vlOngHoiCam);
+const kimHoiTong = dongHoOng(X_MF0 + 0.15, Y_MF + R_HOI, Z_MF);
+vanDung(X_MF0 + 0.42, Y_MF, Z_MF, 0.06);
+locY(X_MF0 + 0.66, Y_MF, Z_MF);
+vanDung(X_MF0 + 0.9, Y_MF, Z_MF, 0.06);
+{
+  const xv = X_MF0 + 1.2;                                        // van dieu khien nhiet: than + co ty + mang khi nen (vang)
+  hop(0.16, 0.14, 0.14, xv, Y_MF, Z_MF, vlVanXanh, scene, true);
+  for (const dx of [-0.05, 0.05]) ong([xv + dx, Y_MF + 0.07, Z_MF], [xv + dx, Y_MF + 0.3, Z_MF], 0.008, vlVang);
+  ong([xv, Y_MF + 0.07, Z_MF], [xv, Y_MF + 0.32, Z_MF], 0.01, vlKhung);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.07, 28), vlVang); m.position.set(xv, Y_MF + 0.35, Z_MF); scene.add(m);
+  const n = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), vlVang); n.scale.set(1, 0.3, 1); n.position.set(xv, Y_MF + 0.385, Z_MF); scene.add(n);
+}
+vanDung(X_MF0 + 1.5, Y_MF, Z_MF, 0.06);
+const kimHoiBon = dongHoOng(X_MF0 + 1.68, Y_MF + R_HOI, Z_MF);
+tuyenOng([[X_MF0 + 0.28, Y_MF, Z_MF], [X_MF0 + 0.28, Y_MF + 0.6, Z_MF], [X_MF0 + 1.6, Y_MF + 0.6, Z_MF], [X_MF0 + 1.6, Y_MF, Z_MF]], R_HOI * 0.75, vlOngHoiCam);   // nhanh tat
+vanDung(X_MF0 + 0.95, Y_MF + 0.6, Z_MF, 0.05);
+// ---- Nuoc ngung: ong gop duoi -> day bon -> van -> loc Y -> BAY HOI (phao, xanh la) -> van -> ra; nhanh tat co van ----
+const Y_NN = Y_LUNG + 0.3, Z_NN = Z_MF + 0.06, X_NN_RA = X_MF0 - 0.35;
+const TUYEN_NGUNG = [[X_BON + 0.45, Y_GOP_NGUNG, Z_BON], [X_BON + 0.45, Y_NN, Z_BON], [X_BON + 0.45, Y_NN, Z_NN], [X_NN_RA, Y_NN, Z_NN], [X_NN_RA, 0.05, Z_NN]];
+tuyenOng(TUYEN_NGUNG, 0.024, vlOngNgung);
+vanDung(X_BON + 0.1, Y_NN, Z_NN, 0.04);
+locY(X_BON - 0.15, Y_NN, Z_NN);
+{
+  const xb = X_BON - 0.5;                                        // bay hoi kieu phao
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), vlXanhLa); b.scale.set(1.2, 0.85, 0.9); b.position.set(xb, Y_NN, Z_NN); b.castShadow = true; scene.add(b);
+  hop(0.2, 0.06, 0.12, xb, Y_NN + 0.09, Z_NN, vlXanhLa);
+}
+vanDung(X_BON - 0.85, Y_NN, Z_NN, 0.04);
+dongHoOng(X_BON - 1.1, Y_NN + 0.024, Z_NN);
+tuyenOng([[X_BON + 0.25, Y_NN, Z_NN], [X_BON + 0.25, Y_NN + 0.3, Z_NN], [X_BON - 1.0, Y_NN + 0.3, Z_NN], [X_BON - 1.0, Y_NN, Z_NN]], 0.02, vlOngNgung);
+vanDung(X_BON - 0.4, Y_NN + 0.3, Z_NN, 0.035);
+// San tang lung (GIA DINH): luoi sat + cot + lan can + thang leo (dau cuoi line)
+const X_LUNG0 = X_BON - 2.0, X_LUNG1 = X_BON + 1.3, Z_LUNG0 = Z_BON - R_BON - 0.35, Z_LUNG1 = -1.5;
+{
+  const xm = (X_LUNG0 + X_LUNG1) / 2, zm = (Z_LUNG0 + Z_LUNG1) / 2, w = X_LUNG1 - X_LUNG0, d = Z_LUNG1 - Z_LUNG0;
+  const san = hop(w, 0.04, d, xm, Y_LUNG - 0.02, zm, vlLuoiChan, scene, true); san.material = vlLuoiChan.clone(); san.material.map = taoTex(cvLuoiChan, w * 8, d * 8);
+  for (const z of [Z_LUNG0, Z_LUNG1]) hop(w, 0.15, 0.08, xm, Y_LUNG - 0.11, z, vlVang, scene, true);
+  for (const x of [X_LUNG0, xm, X_LUNG1]) for (const z of [Z_LUNG0, Z_LUNG1]) {
+    hop(0.12, Y_LUNG - 0.15, 0.12, x, (Y_LUNG - 0.15) / 2, z, vlVang, scene, true);
+    ong([x, Y_LUNG, z], [x, Y_LUNG + 1.05, z], 0.022, vlVang);
+  }
+  for (const y of [Y_LUNG + 0.5, Y_LUNG + 1.05]) {
+    ong([X_LUNG0, y, Z_LUNG0], [X_LUNG1, y, Z_LUNG0], 0.02, vlVang);
+    ong([X_LUNG0, y, Z_LUNG0], [X_LUNG0, y, Z_LUNG1], 0.02, vlVang);
+    ong([X_LUNG1, y, Z_LUNG0], [X_LUNG1, y, Z_LUNG1], 0.02, vlVang);
+  }
+  for (const dz of [-0.22, 0.22]) ong([X_LUNG1 + 0.05, 0, zm + dz], [X_LUNG1 + 0.05, Y_LUNG + 1.0, zm + dz], 0.02, vlVang);   // thang leo
+  for (let y = 0.3; y < Y_LUNG + 0.9; y += 0.3) ong([X_LUNG1 + 0.05, y, zm - 0.22], [X_LUNG1 + 0.05, y, zm + 0.22], 0.012, vlVang);
+}
+// ---- Hat hoi (trang) -> ngung trong tam -> nuoc ngung (xanh) -> bay hoi ----
+// Hoi vao nap tren -> chay DOC TRUC xuong cac kenh hoi 10 mm -> ngung dan -> buong day -> bay hoi
+const dsTuyenHoi = Array.from({ length: 14 }, (_, k) => {
+  const g = (k + 0.5) / 14 * XO.soVong * 2 * Math.PI, r = rXoan(g, BTD.dayTam + BTD.kheHoi / 2), px = X_BON + Math.cos(g) * r, pz = Z_BON + Math.sin(g) * r;
+  const pts = [...TUYEN_HOI_VAO, [X_BON, Y_GOP_HOI, Z_BON], [px, Y_XOAN_TREN + 0.04, pz], [px, Y_XOAN_TREN - 0.45 * BTD.caoXoan, pz]];
+  const sNgung = taoTuyen(pts).dai;
+  return { dg: taoTuyen([...pts, [px, Y_XOAN_DUOI, pz], [px, Y_GOP_NGUNG, pz], [X_BON + 0.45, Y_GOP_NGUNG, Z_BON], ...TUYEN_NGUNG.slice(1)]), sNgung };
+});
+const NHH = 2500, hhPos = new Float32Array(NHH * 3).fill(-100), hhCol = new Float32Array(NHH * 3), hhS = new Float32Array(NHH), hhT = new Int16Array(NHH).fill(-1);
+let hhKe = 0, tichHoiBon = 0;
+const gHatHoi = new THREE.BufferGeometry();
+const aHatHoi = new THREE.BufferAttribute(hhPos, 3).setUsage(THREE.DynamicDrawUsage), aMauHoi = new THREE.BufferAttribute(hhCol, 3).setUsage(THREE.DynamicDrawUsage);
+gHatHoi.setAttribute('position', aHatHoi); gHatHoi.setAttribute('color', aMauHoi);
+const vlHatHoi = new THREE.PointsMaterial({ size: 0.06, sizeAttenuation: true, vertexColors: true, map: new THREE.CanvasTexture(cvHat), transparent: true, opacity: 0.9, depthWrite: false, depthTest: false });
+const diemHatHoi = new THREE.Points(gHatHoi, vlHatHoi); diemHatHoi.frustumCulled = false; diemHatHoi.renderOrder = 21; diemHatHoi.userData.boQua = true; scene.add(diemHatHoi);
+const MAU_HOI = new THREE.Color(0xffffff), MAU_NGUNG = new THREE.Color(0x3fa9ff);
+function capNhatHatHoi(dt) {
+  tichHoiBon += 40 * (TT.hoi / 2175) * dt;
+  let n = Math.floor(tichHoiBon); tichHoiBon -= n;
+  for (let k = 0; k < n; k++) { const i = hhKe; hhKe = (hhKe + 1) % NHH; hhT[i] = (Math.random() * dsTuyenHoi.length) | 0; hhS[i] = 0; }
+  for (let i = 0; i < NHH; i++) {
+    if (hhT[i] < 0) continue;
+    const t = dsTuyenHoi[hhT[i]], hoi = hhS[i] < t.sNgung;
+    hhS[i] += (hoi ? 1.6 : 0.35) * dt;
+    if (hhS[i] >= t.dg.dai) { hhT[i] = -1; hhPos[i * 3 + 1] = -100; continue; }
+    diemTheoS(t.dg, hhS[i], _p);
+    hhPos[i * 3] = _p[0]; hhPos[i * 3 + 1] = _p[1]; hhPos[i * 3 + 2] = _p[2];
+    const c = hoi ? MAU_HOI : MAU_NGUNG; hhCol[i * 3] = c.r; hhCol[i * 3 + 1] = c.g; hhCol[i * 3 + 2] = c.b;
+  }
+  aHatHoi.needsUpdate = true; aMauHoi.needsUpdate = true;
+}
+
+/* =====================================================================
+   11. CHUP HUT + 2 ONG THOAT O600 (THAT: co van buom, khong quat) - kich thuoc chup GIA DINH
+   ===================================================================== */
+const nhomChup = new THREE.Group(); scene.add(nhomChup);
+const nhomChupTruoc = new THREE.Group(); nhomChup.add(nhomChupTruoc);
+const Y_CHUP = Y_MIENG + CH.caoChup, ZC = HZ + 0.10, XC0 = -0.25, XC1 = L + 0.25, R_THOAT = CH.dkOngThoat / 2;
+{
+  const w = XC1 - XC0, xm = (XC0 + XC1) / 2, h = Y_CHUP - Y_MIENG;
+  const nocS = hop(w, 0.015, ZC, xm, Y_CHUP, -ZC / 2, vlChup, nhomChup); nocS.renderOrder = 11;
+  const nocT = hop(w, 0.015, ZC, xm, Y_CHUP, ZC / 2, vlChup, nhomChupTruoc); nocT.renderOrder = 11;
+  hop(w, h, 0.015, xm, Y_MIENG + h / 2, -ZC, vlChupSau, nhomChup, true);
+  const tr = hop(w, h, 0.015, xm, Y_MIENG + h / 2, ZC, vlChup, nhomChupTruoc); tr.renderOrder = 11;
+  // vach 2 dau: chi phan tren (de ho cho xich chen + nap ra / vao - buoc 2)
+  for (const x of [XC0, XC1]) { const v = hop(0.015, h * 0.45, 2 * ZC, x, Y_CHUP - h * 0.225, 0, vlChup, nhomChup); v.renderOrder = 11; }
+  // gân tang cung noc
+  for (let x = XC0 + 1; x < XC1; x += 2) hop(0.04, 0.03, 2 * ZC + 0.02, x, Y_CHUP + 0.02, 0, vlKhung, nhomChup);
+}
+// Ong thoat theo ban ve (Lucas 06/12): pheu chuyen chu nhat -> tron, dung duoi, doan xien,
+// noi xa (day con + van xa) duoi diem noi, dung tren co van buom, ra mai. Kich thuoc: CH.ongThoat (UOC LUONG theo ty le ban ve)
+// MANG XUONG CA (Lucas 06/12 toi): nam TRONG CHUP, ngay duoi pheu chuyen (khong nam trong ong khoi). Mat cat ngang (z-y) theo sketch:
+//   tang 1 mai chu V nguoc (chop o giua), tang 2 + 3 la cap tam nghiem doc ra ngoai, so le nhau; dau thap moi tam co go dung -> thanh mang
+//   hung nuoc ngung. Khi hoi di len zig-zag qua khe giua cac tang, nuoc ngung dong tren tam, chay xuong mang, khong roi lai chao.
+//   Kich thuoc UOC LUONG: do theo ty le sketch, lay be ngang cum = be ngang chup (~1,6 m) -> cao ~0,43 m; dai theo x = dai pheu (2,8 m).
+//   Duong thoat nuoc cua mang: GIA DINH gom ve dau +x cua cum, ong gop chay ra phia sau, xuong san.
+const OT = CH.ongThoat;
+const Y_DUNG0 = Y_CHUP + OT.caoPheu, Y_DUNG1 = Y_DUNG0 + OT.caoDungDuoi, Y_NOI = Y_DUNG1 + OT.caoXien, Y_DINH_THOAT = Y_NOI + OT.caoDungTren;
+const Y_VAN_THOAT = Y_NOI + 0.22;
+function pheuChuNhatTron(w, d, r, h, n = 64) {      // day chu nhat w (x) x d (z) tai y = 0 -> mieng tron ban kinh r tai y = h
+  const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) {
+    const g = i / n * 2 * Math.PI, c = Math.cos(g), sn = Math.sin(g);
+    const k = Math.min(w / 2 / Math.max(1e-6, Math.abs(c)), d / 2 / Math.max(1e-6, Math.abs(sn)));
+    pos.push(c * k, 0, sn * k, c * r, h, sn * r);
+  }
+  for (let i = 0; i < n; i++) { const a = 2 * i; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
+const vlXuongCa = new THREE.MeshStandardMaterial({ color: 0x7f8a93, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide });
+const vanhOng = (x, y, nh) => { const b = new THREE.Mesh(new THREE.TorusGeometry(R_THOAT + 0.012, 0.018, 8, 36), vlKhung); b.rotation.x = Math.PI / 2; b.position.set(x, y, 0); nh.add(b); };
+// ---- Mang xuong ca (sketch Lucas 06/12, toa do pixel -> m) ----
+const XC_TL = 0.00154, XC_Z0 = 625, XC_Y0 = 188, Y_XC_DINH = Y_CHUP - 0.03, DAI_XC = OT.daiPheu;
+const xcZ = px => (px - XC_Z0) * XC_TL, xcY = py => Y_XC_DINH - (py - XC_Y0) * XC_TL;
+const TAM_XC = [   // [z0, y0, z1, y1] cac tam nghieng; tam co dau thap (mang) o [z1, y1] neu thap = 1
+  [[625, 195], [467, 247]], [[625, 195], [782, 247]],
+  [[525, 278], [297, 354]], [[723, 278], [952, 354]],
+  [[360, 381], [105, 465]], [[889, 381], [1144, 465]]
+].map(([a, b]) => ({ z0: xcZ(a[0]), y0: xcY(a[1]), z1: xcZ(b[0]), y1: xcY(b[1]) }));
+const GO_XC = [[467, 188, 247], [782, 188, 247], [297, 278, 354], [952, 278, 354], [105, 381, 465], [1144, 381, 465]].map(([z, ya, yb]) => ({ z: xcZ(z), y0: xcY(ya), y1: xcY(yb) }));
+const Y_XC_DAY = Math.min(...TAM_XC.map(t => t.y1));
+function tamZY(z0, y0, z1, y1, xm, dai, mat, cha) {          // tam mong dai theo x, mat cat ngang la doan (z0,y0)-(z1,y1)
+  const w = Math.hypot(z1 - z0, y1 - y0), m = new THREE.Mesh(new THREE.BoxGeometry(dai, 0.003, w), mat);
+  m.position.set(xm, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.x = -Math.atan2(y1 - y0, z1 - z0); m.castShadow = true; cha.add(m); return m;
+}
+function veXuongCa(xm, cha) {
+  for (const t of TAM_XC) tamZY(t.z0, t.y0, t.z1, t.y1, xm, DAI_XC, vlXuongCa, cha);
+  for (const g of GO_XC) tamZY(g.z, g.y1, g.z, g.y0, xm, DAI_XC, vlXuongCa, cha);
+  for (const t of TAM_XC) for (const sx of [-1, 1]) {          // bit 2 dau mang
+    hop(0.003, 0.05, 0.04, xm + sx * DAI_XC / 2, t.y1 + 0.02, t.z1 + Math.sign(t.z1) * 0.01, vlXuongCa, cha);
+  }
+  // thoat nuoc (GIA DINH): moi mang co ong nho o dau +x -> ong gop chay ve phia sau, xuyen thanh chup, xuong san
+  const xr = xm + DAI_XC / 2 + 0.04, yg = Y_XC_DAY - 0.05;
+  for (const t of TAM_XC) tuyenOng([[xm + DAI_XC / 2 - 0.03, t.y1, t.z1 + Math.sign(t.z1) * 0.012], [xr, t.y1, t.z1 + Math.sign(t.z1) * 0.012], [xr, yg, t.z1 + Math.sign(t.z1) * 0.012]], 0.008, vlInoxToi, cha);
+  tuyenOng([[xr, yg, ZC - 0.05], [xr, yg - 0.03, -ZC - 0.12], [xr, 0.05, -ZC - 0.12]], 0.014, vlInoxToi, cha);
+}
+const dsOngThoat = [];
+for (const [x, ten] of [[CH.xOngThoat[0], 'đầu chảo'], [CH.xOngThoat[1], 'cuối chảo']]) {
+  const nh = new THREE.Group(); nhomChup.add(nh);
+  const xT = x + OT.huongLech * OT.lechXien;
+  // pheu chuyen tren noc chup
+  const ph = new THREE.Mesh(pheuChuNhatTron(OT.daiPheu, 2 * ZC, R_THOAT, OT.caoPheu), vlChupSau); ph.position.set(x, Y_CHUP, 0); ph.castShadow = true; nh.add(ph);
+  // doan dung duoi + vanh bich / dai
+  ong([x, Y_DUNG0, 0], [x, Y_DUNG1, 0], R_THOAT, vlChupSau, nh, true, true);
+  for (const y of [Y_DUNG0 + 0.02, Y_DUNG0 + 0.47, Y_DUNG0 + 0.53, Y_DUNG0 + 1.15, Y_DUNG1]) vanhOng(x, y, nh);
+  // doan xien
+  const A = new THREE.Vector3(x, Y_DUNG1, 0), B = new THREE.Vector3(xT, Y_NOI, 0), huong = B.clone().sub(A).normalize();
+  ong(A.toArray(), B.toArray(), R_THOAT, vlChupSau, nh, true, true);
+  for (const P of [A, B]) { const k = new THREE.Mesh(new THREE.TorusGeometry(R_THOAT + 0.01, 0.016, 8, 36), vlKhung); k.position.copy(P); k.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), huong); nh.add(k); }
+  const giuaXien = A.clone().add(B).multiplyScalar(0.5);
+  veXuongCa(x, nh);
+  // noi xa duoi diem noi: tru O600, day con, van xa, ong xa ra phia sau xuong san
+  const yDayNoi = Y_NOI - OT.caoNoiXa;
+  ong([xT, yDayNoi, 0], [xT, Y_NOI, 0], R_THOAT, vlChupSau, nh, true, true);
+  const con = new THREE.Mesh(new THREE.ConeGeometry(R_THOAT, 0.12, 36, 1, true), vlChupSau); con.rotation.x = Math.PI; con.position.set(xT, yDayNoi - 0.06, 0); nh.add(con);
+  vanhOng(xT, yDayNoi + 0.01, nh);
+  tuyenOng([[xT, yDayNoi - 0.12, 0], [xT, yDayNoi - 0.22, 0], [xT, yDayNoi - 0.22, -1.6], [xT - 0.7, yDayNoi - 0.22, -1.6], [xT - 0.7, 0.05, -1.6]], 0.02, vlInoxToi);
+  vanTay(xT, yDayNoi - 0.2, 0, 0.03, 1);
+  // doan dung tren + van buom + mu che mua
+  ong([xT, Y_NOI, 0], [xT, Y_DINH_THOAT, 0], R_THOAT, vlChupSau, nh, true, true);
+  for (const y of [Y_NOI + 0.06, Y_VAN_THOAT - 0.12, Y_VAN_THOAT + 0.12, Y_NOI + 0.5, Y_DINH_THOAT]) vanhOng(xT, y, nh);
+  const van = new THREE.Mesh(new THREE.CylinderGeometry(R_THOAT - 0.012, R_THOAT - 0.012, 0.008, 36), vlInoxToi);
+  van.position.set(xT, Y_VAN_THOAT, 0); nh.add(van);
+  ong([xT, Y_VAN_THOAT, -R_THOAT - 0.05], [xT, Y_VAN_THOAT, R_THOAT + 0.08], 0.01, vlKhung, nh);
+  const tay = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.02), vlCam); tay.geometry.translate(0.15, 0, 0); tay.position.set(xT, Y_VAN_THOAT, R_THOAT + 0.08); nh.add(tay);
+  van.rotation.z = Math.PI / 3; tay.rotation.z = Math.PI / 3;       // GIA DINH mo 2/3
+  const non = new THREE.Mesh(new THREE.ConeGeometry(R_THOAT * 1.5, 0.22, 36, 1, true), vlInoxToi); non.position.set(xT, Y_DINH_THOAT + 0.3, 0); nh.add(non);
+  for (const g of [0, 2.1, 4.2]) ong([xT + Math.cos(g) * R_THOAT, Y_DINH_THOAT, Math.sin(g) * R_THOAT], [xT + Math.cos(g) * R_THOAT, Y_DINH_THOAT + 0.2, Math.sin(g) * R_THOAT], 0.008, vlKhung, nh);
+  dsOngThoat.push({ x: xT, xDuoi: x, ten, nh, giuaXien, yDayNoi });
+}
+
+/* =====================================================================
+   12. DONG DAU (HAT) - chuyen dong cham minh hoa, mat do ty le luu luong
+       - Cap: bom -> bon trao doi nhiet -> header -> van -> ong chia -> bau lam -> khe -> phun len trong chao
+       - Trong chao: lam 1-3 chay ve phia +x, lam 4 chay ve -x, ve ho gom (x = X_GOM) -> hut ve bom
+   ===================================================================== */
+function taoTuyen(diem) {
+  const seg = []; let s = 0;
+  for (let i = 0; i < diem.length - 1; i++) { const d = Math.hypot(diem[i + 1][0] - diem[i][0], diem[i + 1][1] - diem[i][1], diem[i + 1][2] - diem[i][2]); seg.push(d); s += d; }
+  return { diem, seg, dai: s };
+}
+function diemTheoS(dg, s, out) {
+  let i = 0;
+  while (i < dg.seg.length - 1 && s > dg.seg[i]) { s -= dg.seg[i]; i++; }
+  const t = dg.seg[i] > 0 ? Math.min(1, s / dg.seg[i]) : 1, a = dg.diem[i], b = dg.diem[i + 1];
+  out[0] = a[0] + (b[0] - a[0]) * t; out[1] = a[1] + (b[1] - a[1]) * t; out[2] = a[2] + (b[2] - a[2]) * t;
+}
+// Trong bon: dau vao gan noc -> luon qua cac tam goi xuong day -> ra giua day
+// dau vao vong ngoai -> chay XOAN vao tam (minh hoa 4 vong, thuc te ~ so vong cua bo) -> loi -> xuong day ra
+const DUONG_TRONG_BON = (() => {
+  const pts = [], g0 = Math.atan2(Z_BOM - Z_BON, X_DAU_VAO_BON - X_BON), n = 160;
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, g = g0 - u * 4 * 2 * Math.PI, r = (XO.rNgoai - 0.02) * (1 - u) + BTD.rLoi * 0.5 * u;
+    pts.push([X_BON + r * Math.cos(g), Y_DAU_VAO_BON - 0.05 - u * 0.4, Z_BON + r * Math.sin(g)]);
+  }
+  pts.push([X_BON, Y_BON_DAY + 0.05, Z_BON]);
+  return pts;
+})();
+const DUONG_CHUNG_CAP = [...DUONG_DAY, ...DUONG_TRONG_BON, ...DUONG_RA];        // bom -> bon -> header (diem tee)
+const S_RA_BON = taoTuyen([...DUONG_DAY, ...DUONG_TRONG_BON, DUONG_RA[0]]).dai;   // het doan nay dau da nong
+const dsDuongCap = [];
+for (const v of dsVan) for (const d of v.duongDi) {
+  const pts = [...DUONG_CHUNG_CAP, [v.x, Y_HEADER, Z_VAN], ...d.slice(1)];
+  dsDuongCap.push({ dg: taoTuyen(pts), van: v, lam: v.lam, zc: d[d.length - 1][2], sNhanh: taoTuyen([...DUONG_CHUNG_CAP, [v.x, Y_HEADER, Z_VAN]]).dai });
+}
+const S_VAO_BON = taoTuyen(DUONG_DAY).dai;                                   // tu day tro di dau bat dau nong len trong bon
+// Thang mau nhiet do dau (dung chung cho hat trong ong va mat dau): T_MAU0 -> vang, T_MAU1 -> do cam
+const T_MAU0 = 125, T_MAU1 = 175, MAU_T0 = new THREE.Color(0.96, 0.78, 0.28), MAU_T1 = new THREE.Color(1.0, 0.30, 0.05);
+function mauNhiet(T, out) { return out.copy(MAU_T0).lerp(MAU_T1, Math.min(1, Math.max(0, (T - T_MAU0) / (T_MAU1 - T_MAU0)))); }
+const _cn = new THREE.Color();
+/* ---- 12c. DONG DAU KIEU C: DN200 ong kinh + loi dau chay (shader), nhanh DN65/50/40 mui ten chay (kieu SCADA) ----
+     Loi dau: van troi theo van toc that trong DN200, mau theo nhiet do (nguoi: hut -> bon; nong: bon -> header)
+     Mui ten: dat theo thoi gian di chuyen (dt = ds / v), v = Q nhanh / tiet dien -> mui ten chay dung van toc that tung doan */
+const nhomDongOng = new THREE.Group(); nhomDongOng.userData.boQua = true; scene.add(nhomDongOng);
+const U_T_ONG = { value: 0 }, U_V200 = { value: 1 }, U_C_NGUOI = { value: new THREE.Color() }, U_C_NONG = { value: new THREE.Color() };
+const vsLoi = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const fsLoi = `
+  uniform float uT, uV, uLen; uniform vec3 uC; varying vec2 vUv;
+  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+    return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+  void main(){
+    float s = vUv.x * uLen - uT * uV;                                     // toa do doc ong troi theo dong chay
+    vec2 q = vec2(s * 5.0, vUv.y * 6.0);
+    float n = 0.6 * n2(q) + 0.4 * n2(q * 2.3 + 4.1);
+    float vach = smoothstep(0.62, 0.8, n2(vec2(s * 1.6, vUv.y * 3.0)));  // vet dai keo theo dong
+    vec3 c = uC * (0.7 + 0.45 * n) + vec3(1.0, 0.85, 0.55) * vach * 0.35;
+    gl_FragColor = vec4(c, 0.92);
+  }`;
+const MAT_LOI = [];
+for (const diem of DS_ONG200) {
+  const nguoi = diem === DUONG_HOI || diem === DUONG_HUT || diem === DUONG_DAY;
+  const path = new THREE.CurvePath();
+  for (let i = 0; i < diem.length - 1; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(...diem[i]), new THREE.Vector3(...diem[i + 1])));
+  const dai = daiTuyen(diem);
+  const vl = new THREE.ShaderMaterial({ vertexShader: vsLoi, fragmentShader: fsLoi, transparent: true, depthWrite: false,
+    uniforms: { uT: U_T_ONG, uV: U_V200, uC: nguoi ? U_C_NGUOI : U_C_NONG, uLen: { value: dai } } });
+  const m = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(8, Math.ceil(dai * 24)), ONG[200][1] / 2 * 0.9, 14, false), vl);
+  m.renderOrder = 7; m.userData.boQua = true; nhomDongOng.add(m); MAT_LOI.push(vl);
+}
+// Mui ten nhanh: moi van 4 tuyen (DN65 -> DN50 -> DN40), bo doan cuoi vao bau lam
+const R_DN = [R65, R65, R65, R50, R40, R40];
+const dsTuyenTen = dsVan.flatMap(v => v.duongDi.map(d => ({ van: v, diem: d.slice(0, 7) })));
+const SO_TEN_MAX = 30, gTen = new THREE.ConeGeometry(1, 2.6, 12); gTen.rotateZ(-Math.PI / 2);    // mui ten huong +x (doi huong khi dat)
+const vlTen = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
+const muiTen = new THREE.InstancedMesh(gTen, vlTen, dsTuyenTen.length * SO_TEN_MAX);
+muiTen.instanceMatrix.setUsage(THREE.DynamicDrawUsage); muiTen.frustumCulled = false; muiTen.userData.boQua = true; nhomDongOng.add(muiTen);
+function tinhThoiGianTen() {                                                 // bang thoi gian di chuyen tich luy tung tuyen
+  for (const t of dsTuyenTen) {
+    const qv = luuLuongVan(t.van) / 3600, tau = [0], seg = [];
+    for (let i = 0; i < t.diem.length - 1; i++) {
+      const a = t.diem[i], b = t.diem[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const qSeg = i < 3 ? qv : i === 3 ? qv / 2 : qv / 4, dn = i < 3 ? 65 : i === 3 ? 50 : 40;
+      const v = Math.max(0.02, qSeg / (Math.PI * ONG[dn][1] ** 2 / 4));
+      seg.push({ a, b, d, v, r: R_DN[i] }); tau.push(tau[i] + d / v);
+    }
+    t.seg = seg; t.tau = tau; t.dTau = Math.max(0.15, tau[tau.length - 1] / SO_TEN_MAX);
+  }
+}
+const _mTen = new THREE.Matrix4(), _qTen = new THREE.Quaternion(), _XTen = new THREE.Vector3(1, 0, 0), _dTen = new THREE.Vector3(), _pTen = new THREE.Vector3(), _sTen = new THREE.Vector3();
+function capNhatDongOng(dt) {
+  U_T_ONG.value += dt;
+  U_V200.value = TT.luuLuong / 3600 / (Math.PI * ONG[200][1] ** 2 / 4);
+  mauNhiet(KQ.bon ? KQ.bon.tVao : CH.tDauVaoBon, U_C_NGUOI.value); mauNhiet(TT.tDauRa, U_C_NONG.value);
+  let n = 0;
+  for (const t of dsTuyenTen) {
+    if (!t.seg) continue;
+    const T = t.tau[t.tau.length - 1], pha = U_T_ONG.value % t.dTau;
+    for (let tau = pha, i = 0; tau < T && n < muiTen.count; tau += t.dTau) {
+      while (i < t.seg.length - 1 && tau > t.tau[i + 1]) i++;
+      const sg = t.seg[i], u = (tau - t.tau[i]) / (t.tau[i + 1] - t.tau[i]);
+      _pTen.set(sg.a[0] + (sg.b[0] - sg.a[0]) * u, sg.a[1] + (sg.b[1] - sg.a[1]) * u, sg.a[2] + (sg.b[2] - sg.a[2]) * u);
+      _dTen.set(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1], sg.b[2] - sg.a[2]).normalize();
+      _qTen.setFromUnitVectors(_XTen, _dTen); _sTen.setScalar(sg.r * 1.3);
+      _mTen.compose(_pTen, _qTen, _sTen); muiTen.setMatrixAt(n++, _mTen);
+    }
+  }
+  for (let k = n; k < muiTen.count; k++) { _mTen.makeScale(0, 0, 0); muiTen.setMatrixAt(k, _mTen); }
+  muiTen.instanceMatrix.needsUpdate = true;
+}
+const dgHoi = taoTuyen([...DUONG_HOI, [X_LOC, Y_TRUC_BOM, Z_BOM], ...DUONG_HUT]);
+const NH = 7000;
+const hPos = new Float32Array(NH * 3).fill(-100), hPosChao = new Float32Array(NH * 3).fill(-100), hLoai = new Int8Array(NH), hDuong = new Int16Array(NH), hS = new Float32Array(NH);
+const hV = new Float32Array(NH * 3), hYMuc = new Float32Array(NH), hTuoi = new Float32Array(NH);
+let hKe = 0;
+// Lop 1: hat trong ong - ve xuyen qua ong (depthTest tat) de thay chieu dong; lop 2: hat trong chao - ve binh thuong
+const texHat = new THREE.CanvasTexture(cvHat);
+const gHat = new THREE.BufferGeometry(), gHatChao = new THREE.BufferGeometry();
+const aHat = new THREE.BufferAttribute(hPos, 3).setUsage(THREE.DynamicDrawUsage), aHatChao = new THREE.BufferAttribute(hPosChao, 3).setUsage(THREE.DynamicDrawUsage);
+gHat.setAttribute('position', aHat); gHatChao.setAttribute('position', aHatChao);
+const hMau = new Float32Array(NH * 3), aMauHat = new THREE.BufferAttribute(hMau, 3).setUsage(THREE.DynamicDrawUsage);
+gHat.setAttribute('color', aMauHat);
+const MAU_DAU_NGUOI = new THREE.Color(0xc98a2a), MAU_DAU_NONG = new THREE.Color(0xff4d0d);
+const vlHat = new THREE.PointsMaterial({ color: 0xffffff, vertexColors: true, size: 0.06, sizeAttenuation: true, map: texHat,
+  transparent: true, opacity: 0.8, depthWrite: false, depthTest: false });
+const vlHatChao = new THREE.PointsMaterial({ color: 0xffc040, size: 0.05, sizeAttenuation: true, map: texHat,
+  transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.05 });
+const diemHat = new THREE.Group(); diemHat.userData.boQua = true; scene.add(diemHat);
+for (const [g, vl, thu] of [[gHat, vlHat, 20], [gHatChao, vlHatChao, 9]]) { const p = new THREE.Points(g, vl); p.frustumCulled = false; p.renderOrder = thu; p.userData.boQua = true; diemHat.add(p); }
+function sinhHat(loai, duong, x, y, z) {
+  const i = hKe; hKe = (hKe + 1) % NH;
+  hLoai[i] = loai; hDuong[i] = duong; hS[i] = 0; hTuoi[i] = 0;
+  hPos[i * 3] = x; hPos[i * 3 + 1] = y; hPos[i * 3 + 2] = z;
+  return i;
+}
+function chetHat(i) { hLoai[i] = 0; hPos[i * 3 + 1] = -100; hPosChao[i * 3 + 1] = -100; }
+let tichCap = 0, tichHoi = 0;
+const _p = [0, 0, 0];
+function tongMoVan() { return dsVan.reduce((a, v) => a + CH.lam[v.lam].van[v.ben], 0); }
+function capNhatHat(dt) {
+  const q = TT.luuLuong;
+  const v200 = q / 3600 / (Math.PI * ONG[200][1] ** 2 / 4);                 // m/s that trong DN200 (hat chay dung van toc that)
+  const tVaoBon = KQ.bon ? KQ.bon.tVao : CH.tDauVaoBon, tRaBon = TT.tDauRa;
+  const tong = Math.max(1e-6, tongMoVan());
+  const rate = 70 * q / CH.bom.qMacDinh;
+  // sinh hat cap theo trong so % mo van
+  tichCap += rate * dt;
+  let n = Math.floor(tichCap); tichCap -= n;
+  for (let k = 0; k < n; k++) {
+    let r = Math.random() * tong, j = 0;
+    for (; j < dsDuongCap.length - 1; j++) { r -= CH.lam[dsDuongCap[j].lam].van[dsDuongCap[j].van.ben] / 4; if (r <= 0) break; }
+    const d = dsDuongCap[j].dg.diem[0];
+    hS[sinhHat(1, j, d[0], d[1], d[2])] = S_VAO_BON;                     // kieu C: hat chi con hien trong bon trao doi nhiet
+  }
+  const yMat = Y_DAY + Math.min(CH.mucDau, CH.caoChao) - 0.004, vChao = 0.3;
+  for (let i = 0; i < NH; i++) {
+    const loai = hLoai[i]; if (!loai) continue;
+    const i3 = i * 3;
+    if (loai === 1 || loai === 3) {                                  // theo duong ong
+      const dc = loai === 1 ? dsDuongCap[hDuong[i]] : null, dg = dc ? dc.dg : dgHoi;
+      let v = v200;                                                          // nhanh DN65 sau header: van toc theo luu luong van
+      if (dc && hS[i] > dc.sNhanh) v = luuLuongVan(dc.van) / 3600 / (Math.PI * ONG[65][1] ** 2 / 4);
+      hS[i] += Math.max(0.05, v) * dt;
+      if (hS[i] >= dg.dai || (dc && hS[i] > S_RA_BON)) { chetHat(i); continue; }   // ra khoi bon -> ong kinh + mui ten the hien (muc 12c); ra khe lam
+      diemTheoS(dg, hS[i], _p);
+      hPos[i3] = _p[0]; hPos[i3 + 1] = _p[1]; hPos[i3 + 2] = _p[2];
+      let T = tVaoBon;
+      if (dc) T = hS[i] < S_VAO_BON ? tVaoBon : hS[i] < S_RA_BON ? tVaoBon + (tRaBon - tVaoBon) * (hS[i] - S_VAO_BON) / (S_RA_BON - S_VAO_BON) : tRaBon;
+      mauNhiet(T, _cn); hMau[i3] = _cn.r; hMau[i3 + 1] = _cn.g; hMau[i3 + 2] = _cn.b;
+    } else {                                                         // trong chao: len den muc roi trôi ve ho gom
+      hTuoi[i] += dt;
+      const lam = hDuong[i], huong = X_LAM[lam] < X_GOM ? 1 : -1;
+      const P = hPosChao;
+      if (P[i3 + 1] < hYMuc[i]) P[i3 + 1] += hV[i3 + 1] * dt;
+      P[i3] += huong * vChao * (0.7 + 0.3 * Math.min(1, hTuoi[i])) * dt;
+      P[i3 + 2] += (Math.random() - 0.5) * 0.08 * dt + (Z_GOM - P[i3 + 2]) * (Math.abs(P[i3] - X_GOM) < 1.2 ? 0.8 : 0) * dt;
+      P[i3 + 1] = Math.min(P[i3 + 1], yMat);
+      if ((huong > 0 && P[i3] >= X_GOM) || (huong < 0 && P[i3] <= X_GOM) || hTuoi[i] > 60) { chetHat(i); continue; }
+    }
+  }
+  aHat.needsUpdate = true; aHatChao.needsUpdate = true; aMauHat.needsUpdate = true;
+}
+
+/* =====================================================================
+   12b. DUONG XICH 2D (mat phang x-y): chuoi doan thang + cung tron (giong khu Hap 3 tang)
+        taoDuongBo: danh sach goc [x, y, rBo] (vong kin, goc dau rBo = 0) -> bo cung tron tai moi goc
+        Chen / tam nap nam phia PHAP TUYEN TRAI theo chieu chay (lech > 0)
+   ===================================================================== */
+const PI = Math.PI, PI2 = PI / 2;
+function taoDuong(ds) {
+  let s = 0;
+  for (const d of ds) {
+    d.s0 = s;
+    d.dai = d.t === 'l' ? Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) : d.r * Math.abs(d.g1 - d.g0);
+    s += d.dai;
+  }
+  return { ds, dai: s };
+}
+function diemTrenDuong(duong, s, lech = 0) {
+  const ds = duong.ds;
+  let d = null;
+  for (const e of ds) if (e.dai > 1e-9 && s < e.s0 + e.dai) { d = e; break; }
+  if (!d) for (let i = ds.length - 1; i >= 0; i--) if (ds[i].dai > 1e-9) { d = ds[i]; break; }
+  const t = Math.min(Math.max(s - d.s0, 0), d.dai);
+  if (d.t === 'l') {
+    const ux = (d.b[0] - d.a[0]) / d.dai, uy = (d.b[1] - d.a[1]) / d.dai;
+    return { x: d.a[0] + ux * t - uy * lech, y: d.a[1] + uy * t + ux * lech, goc: Math.atan2(uy, ux) };
+  }
+  const k = d.g1 > d.g0 ? 1 : -1, g = d.g0 + k * t / d.r, rr = d.r - k * lech;
+  return { x: d.c[0] + rr * Math.cos(g), y: d.c[1] + rr * Math.sin(g), goc: g + k * PI2 };
+}
+function layMauDuong(duong, lech = 0, buocCung = 0.02) {
+  const pts = [];
+  for (const d of duong.ds) {
+    if (d.dai < 1e-9) continue;
+    const n = d.t === 'l' ? 1 : Math.max(6, Math.ceil(d.dai / buocCung));
+    for (let i = 0; i < n; i++) { const p = diemTrenDuong(duong, d.s0 + d.dai * i / n, lech); pts.push([p.x, p.y]); }
+  }
+  const p = diemTrenDuong(duong, duong.dai, lech); pts.push([p.x, p.y]);
+  return pts;
+}
+function taoDuongBo(goc) {
+  const n = goc.length, ds = [], dsCung = [];
+  let dau = [goc[0][0], goc[0][1]];
+  for (let i = 1; i < n; i++) {
+    const P = goc[i], A = goc[i - 1], B = goc[(i + 1) % n], r = P[2] || 0;
+    if (r <= 0) { ds.push({ t: 'l', a: dau, b: [P[0], P[1]] }); dau = [P[0], P[1]]; continue; }
+    let ux = P[0] - A[0], uy = P[1] - A[1]; const l1 = Math.hypot(ux, uy); ux /= l1; uy /= l1;
+    let vx = B[0] - P[0], vy = B[1] - P[1]; const l2 = Math.hypot(vx, vy); vx /= l2; vy /= l2;
+    const th = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy), tt = r * Math.tan(Math.abs(th) / 2);
+    if (tt > Math.min(l1, l2) + 1e-6) console.warn('taoDuongBo: ban kinh bo qua lon tai goc', i);
+    const T1 = [P[0] - ux * tt, P[1] - uy * tt], sg = th > 0 ? 1 : -1;
+    const C = [T1[0] - sg * uy * r, T1[1] + sg * ux * r];          // re trai: tam ben trai; re phai: tam ben phai
+    const g0 = Math.atan2(T1[1] - C[1], T1[0] - C[0]);
+    ds.push({ t: 'l', a: dau, b: T1 });
+    ds.push({ t: 'c', c: C, r, g0, g1: g0 + th });
+    dsCung.push({ goc: i, chiSo: ds.length - 1, c: C, r });
+    dau = [P[0] + vx * tt, P[1] + vy * tt];
+  }
+  ds.push({ t: 'l', a: dau, b: [goc[0][0], goc[0][1]] });
+  const duong = taoDuong(ds);
+  for (const c of dsCung) { const d = ds[c.chiSo]; c.s0 = d.s0; c.s1 = d.s0 + d.dai; }
+  duong.dsCung = dsCung;
+  return duong;
+}
+
+/* =====================================================================
+   18. XICH CHEN + 8 CHEN / HANG + MI ; XICH NAP + TAM NAP ; MAY HUNG (8 MANG + HOC 4 CANH KHE + 8 PHEU) ;
+       2 ONG XIT KHI ; BANG TAI SAU CHIEN ; XICH CAO BON CAO
+       - Duong chen song song day / doc chao cach 35 mm (THAT); nhanh tren dau vao / ra, nhong: UOC LUONG theo sketch
+       - Chen di vong theo chieu kim dong ho (tren: ->, duoi: <-), chen up nguoc o nhanh hoi -> do mi ra o nhong dau ra
+   ===================================================================== */
+const XC = CH.xichChen, XN = CH.xichNap, tgD = Math.tan(GOC_DOC), cgD = Math.cos(GOC_DOC);
+const Y_CHEN_DAY = Y_DAY + CH.chenCachDay;                                       // mat duoi chen tren day phang
+const yDocVao = x => Y_MIENG + CH.chenCachDay / cgD - tgD * x;                   // song song doc dau vao, cach 35 mm
+const yDocRa = x => Y_MIENG + CH.chenCachDay / cgD + tgD * (x - L);
+const X_CHEN0 = (Y_MIENG + CH.chenCachDay / cgD - Y_CHEN_DAY) / tgD, X_CHEN1 = L - X_CHEN0;
+const Y_TREN_VAO = XC.yTrenVaoTuSan, Y_TREN_RA = Y_MIENG + XC.yTrenRa, Y_HOI_XICH = XC.yHoi;
+const X_LEN_RA = L + (Y_TREN_RA - yDocRa(L)) / tgD, X_NHONG_RA = L + XC.sauMiengRa;
+const X_XUONG_VAO = (Y_MIENG + CH.chenCachDay / cgD - Y_TREN_VAO) / tgD;        // nhanh ngang dau vao gap duong song song doc mui thuyen
+// Nhanh hoi xeo len tiep tuyen voi nhong dau vao (chi 1 nhong): tim huong tu diem bat dau xeo sao cho tam nhong nam ben phai, cach r
+const DIEM_XEO_VAO = (() => {
+  const B = [XC.xBatDauXeo, Y_HOI_XICH], C = [XC.xNhongVao, Y_TREN_VAO - XC.rNhongVao], vx = C[0] - B[0], vy = C[1] - B[1];
+  const D = Math.hypot(vx, vy), phi = Math.atan2(vy, vx) + Math.asin(XC.rNhongVao / D), dx = Math.cos(phi), dy = Math.sin(phi);
+  const t = (XC.xNhongVao - XC.rNhongVao - B[0]) / dx;
+  return [B[0] + t * dx, B[1] + t * dy];
+})();
+// Dau ra chi 1 nhong (THAT Lucas 06/12 22:44): xich om nhong roi di tiep tuyen xeo xuong nhanh hoi (doi xung cach lam dau vao)
+const DIEM_XEO_RA = (() => {
+  const B = [L - 0.4, Y_HOI_XICH], C = [X_NHONG_RA, Y_TREN_RA - XC.rNhongRa], vx = C[0] - B[0], vy = C[1] - B[1];
+  const D = Math.hypot(vx, vy), phi = Math.atan2(vy, vx) - Math.asin(XC.rNhongRa / D), dx = Math.cos(phi), dy = Math.sin(phi);
+  const t = (X_NHONG_RA + XC.rNhongRa - B[0]) / dx;
+  return [B[0] + t * dx, B[1] + t * dy];
+})();
+const DUONG_CHEN = taoDuongBo([
+  [XC.xNhongVao, Y_TREN_VAO, 0],
+  [X_XUONG_VAO, Y_TREN_VAO, XC.rBo],
+  [X_CHEN0, Y_CHEN_DAY, XC.rDay],
+  [X_CHEN1, Y_CHEN_DAY, XC.rDay],
+  [X_LEN_RA, Y_TREN_RA, XC.rBo],
+  [X_NHONG_RA + XC.rNhongRa, Y_TREN_RA, XC.rNhongRa],
+  [...DIEM_XEO_RA, XC.rNhongRa],
+  [L - 0.4, Y_HOI_XICH, 0.4],
+  [XC.xBatDauXeo, Y_HOI_XICH, 0.4],
+  [...DIEM_XEO_VAO, XC.rNhongVao],
+  [XC.xNhongVao - XC.rNhongVao, Y_TREN_VAO, XC.rNhongVao]
+]);
+// Xich nap: nhanh duoi song song duong chen, cao hon mat duoi chen D_NAP (tam nap nam ngay tren mieng chen)
+const D_NAP = CH.caoChen + XN.khe + 0.006, Y_NAP_TREN = Y_MIENG + XN.yTren, Y_NAP_DAY = Y_CHEN_DAY + D_NAP;
+const yNapDocVao = x => Y_MIENG + (CH.chenCachDay + D_NAP) / cgD - tgD * x;
+const yNapDocRa = x => Y_MIENG + (CH.chenCachDay + D_NAP) / cgD + tgD * (x - L);
+const X_NAP0 = (Y_MIENG + (CH.chenCachDay + D_NAP) / cgD - Y_NAP_DAY) / tgD, X_NAP1 = L - X_NAP0;
+const DUONG_NAP = taoDuongBo([
+  [L / 2, Y_NAP_TREN, 0],
+  [XN.xVao, Y_NAP_TREN, XN.rNhong],
+  [XN.xVao, yNapDocVao(XN.xVao), XN.rNhong],
+  [X_NAP0, Y_NAP_DAY, XC.rDay - D_NAP],
+  [X_NAP1, Y_NAP_DAY, XC.rDay - D_NAP],
+  [L - XN.xVao, yNapDocRa(L - XN.xVao), XN.rNhong],
+  [L - XN.xVao, Y_NAP_TREN, XN.rNhong]
+]);
+const N_HANG = Math.round(DUONG_CHEN.dai / CH.buocHang), BUOC_THUC = DUONG_CHEN.dai / N_HANG;
+const N_NAP = Math.round(DUONG_NAP.dai / CH.buocHang), BUOC_NAP = DUONG_NAP.dai / N_NAP;
+const Z_CHEN = Array.from({ length: CH.soChen }, (_, i) => (i - (CH.soChen - 1) / 2) * CH.buocChen);
+const S_PHEU = CH.phieu.x - XC.xNhongVao;                       // mi vao chen (nhanh tren dau vao bat dau tai s = 0)
+const GOC_NHONG_RA = 5;                                          // chi so goc nhong dau ra trong danh sach goc DUONG_CHEN
+const CUNG_RA = DUONG_CHEN.dsCung.find(c => c.goc === GOC_NHONG_RA);       // cung quanh nhong dau ra
+const S_DO = CUNG_RA.s1;                                         // chen quay ngang -> mi roi ra
+const DIEM_DO = diemTrenDuong(DUONG_CHEN, S_DO, 0.016);
+const Y_BT = 0.86, X_BT0 = X_NHONG_RA + 0.05, DAI_ROI = 0.25, DAI_BT_S = CH.bangTai.dai / CH.bangTai.tyLeTocDo;
+
+// ---- Hinh chen khuon moi: vo vuong bo goc (mieng 107 R28 -> day 103) + vanh 4 mm + day co lo (alphaMap) ----
+function vienBoTron(w, r, n) {
+  const pts = [], h = w / 2 - r, tamGoc = [[h, h], [-h, h], [-h, -h], [h, -h]];
+  for (let k = 0; k < 4; k++) for (let i = 0; i <= n; i++) { const a = k * PI2 + i / n * PI2; pts.push([tamGoc[k][0] + r * Math.cos(a), tamGoc[k][1] + r * Math.sin(a)]); }
+  return pts;
+}
+function taoHinhChen() {
+  const C = CH.chen, H = CH.caoChen, n = 5;
+  const rDay = C.rMieng - (C.mieng - C.day) / 2;
+  const A = vienBoTron(C.day, rDay, n), B = vienBoTron(C.mieng, C.rMieng, n), V = vienBoTron(C.mieng + 2 * C.vanh, C.rMieng + C.vanh, n), m = A.length;
+  const pos = [], uv = [], iT = [], iD = [];
+  for (const [vong, y] of [[A, 0], [B, H], [V, H]]) for (const [x, z] of vong) { pos.push(x, y, z); uv.push(0, 0); }
+  for (let i = 0; i < m; i++) { const j = (i + 1) % m; iT.push(i, m + i, m + j, i, m + j, j, m + i, 2 * m + i, 2 * m + j, m + i, 2 * m + j, m + j); }
+  const g0 = pos.length / 3;
+  for (const [x, z] of A) { pos.push(x, 0.0005, z); uv.push(x / C.day + 0.5, z / C.day + 0.5); }
+  pos.push(0, 0.0005, 0); uv.push(0.5, 0.5);
+  for (let i = 0; i < m; i++) iD.push(g0 + m, g0 + (i + 1) % m, g0 + i);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex([...iT, ...iD]); g.addGroup(0, iT.length, 0); g.addGroup(iT.length, iD.length, 1);
+  g.computeVertexNormals();
+  return g;
+}
+const cvLoChen = taoCanvas(256, 256, (g, w, h) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#000';
+  const C = CH.chen, k = w / C.day, b = C.buocLo * k, r = C.dkLo / 2 * k;
+  for (let j = 0, y = 8; y < h - 6; j++, y += b * Math.sin(PI / 3)) for (let x = 8 + (j % 2) * b / 2; x < w - 6; x += b) { g.beginPath(); g.arc(x, y, r, 0, 2 * PI); g.fill(); }
+});
+const cvLoNap = taoCanvas(128, 128, (g, w, h) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#000';
+  for (let y = 5; y < h; y += 10) for (let x = 5 + ((y / 10) % 2) * 5; x < w; x += 10) { g.beginPath(); g.arc(x, y, 3.2, 0, 2 * PI); g.fill(); }
+});
+const texLoChen = new THREE.CanvasTexture(cvLoChen); texLoChen.colorSpace = THREE.NoColorSpace;
+const texLoNap = new THREE.CanvasTexture(cvLoNap); texLoNap.colorSpace = THREE.NoColorSpace; texLoNap.wrapS = texLoNap.wrapT = THREE.RepeatWrapping; texLoNap.repeat.set(1.2, 10);
+const vlChenThan = new THREE.MeshStandardMaterial({ color: 0xd3d8dd, metalness: 0.85, roughness: 0.28, side: THREE.DoubleSide });
+const vlChenDay = new THREE.MeshStandardMaterial({ color: 0xc4cad0, metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide, alphaMap: texLoChen, alphaTest: 0.5 });
+const vlNap = new THREE.MeshStandardMaterial({ color: 0xb8c0c7, metalness: 0.85, roughness: 0.32, side: THREE.DoubleSide, alphaMap: texLoNap, alphaTest: 0.5 });
+const cvSoiMi = taoCanvas(256, 256, (g, w, h) => {
+  g.fillStyle = '#d9cfa6'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 22; r++) {
+    const yc = (r + 0.5) * h / 22, pha = (r % 2) * PI;
+    for (const [lw, mau, dy] of [[6, '#efe6c4', 0], [2, '#fffbe8', -1.2]]) {
+      g.strokeStyle = mau; g.lineWidth = lw; g.beginPath();
+      for (let x = 0; x <= w; x += 2) { const y = yc + dy + 2.6 * Math.sin(2 * PI * 6 * x / w + pha); x === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+      g.stroke();
+    }
+  }
+});
+const vlMiChen = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, map: taoTex(cvSoiMi, 1, 1) });
+// Instanced: chen (N_HANG x 8), thanh ngang moi hang, mi (trong chen + tren bang tai), tam nap
+const chen = new THREE.InstancedMesh(taoHinhChen(), [vlChenThan, vlChenDay], N_HANG * CH.soChen);
+const gThanh = new THREE.BoxGeometry(0.022, 0.006, CH.rongXich + 0.02); gThanh.translate(0, -0.006, 0);
+const thanhHang = new THREE.InstancedMesh(gThanh, vlKhung, N_HANG);
+const gMi = new THREE.BoxGeometry(0.094, 0.024, 0.094); gMi.translate(0, 0.0155, 0);
+const SO_MI_MAX = N_HANG * CH.soChen + Math.ceil((DAI_ROI + DAI_BT_S) / BUOC_THUC + 2) * CH.soChen;
+const miKhoi = new THREE.InstancedMesh(gMi, vlMiChen, SO_MI_MAX);
+const gNap = new THREE.BoxGeometry(BUOC_NAP - 0.003, 0.003, 2 * XN.zXich + 0.02);
+const tamNap = new THREE.InstancedMesh(gNap, vlNap, N_NAP);
+for (const m of [chen, thanhHang, miKhoi, tamNap]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+miKhoi.setColorAt(0, new THREE.Color(1, 1, 1));
+const MAU_SONG = new THREE.Color(0xf0e6c2), MAU_CHIN = new THREE.Color(0xd99b33);
+
+// ---- Xich (dai textured chay theo duong) ----
+const cvXich = taoCanvas(64, 16, (g, w, h) => {
+  g.fillStyle = '#6f777e'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2; i++) {
+    g.strokeStyle = '#c3cad0'; g.lineWidth = 3;
+    g.beginPath(); g.ellipse(i * 32 + 16, 8, 13, 5, 0, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#41474c'; g.beginPath(); g.arc(i * 32 + 3, 8, 2.5, 0, 7); g.fill();
+  }
+});
+const dsTexXich = [];
+function veXich(duong, lech, zXich) {
+  const pts = layMauDuong(duong, lech, 0.03), ds = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [xa, ya] = pts[i], [xb, yb] = pts[i + 1], dai = Math.hypot(xb - xa, yb - ya);
+    if (dai < 1e-4) continue;
+    for (const z of [-zXich, zXich]) {
+      const g = new THREE.BoxGeometry(dai, 0.024, 0.02);
+      const uv = g.attributes.uv.array; for (let k = 0; k < uv.length; k += 2) uv[k] *= dai / 0.0635;
+      g.rotateZ(Math.atan2(yb - ya, xb - xa)); g.translate((xa + xb) / 2, (ya + yb) / 2, z); ds.push(g);
+    }
+  }
+  const t = taoTex(cvXich, 1, 1);
+  const m = new THREE.Mesh(mergeGeometries(ds), new THREE.MeshStandardMaterial({ map: t, metalness: 0.8, roughness: 0.35 }));
+  m.castShadow = true; scene.add(m); dsTexXich.push({ t, chieu: 1 });
+  return m;
+}
+veXich(DUONG_CHEN, -0.018, XC.zXich);
+veXich(DUONG_NAP, 0.004, XN.zXich);
+// Nhong: dia 2 ben + truc; chieu = 1 (vong xich chen cung chieu kim dong ho), -1 (xich nap)
+const dsNhong = [];
+function nhong(cx, cy, r, zXich, chieu, truc = true, rongTruc = zXich + 0.12) {
+  const g = new THREE.Group(); g.position.set(cx, cy, 0); scene.add(g);
+  for (const z of [-zXich, zXich]) {
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.016, 28), vlGang); d.rotation.x = PI2; d.position.z = z; g.add(d);
+    for (let k = 0; k < 4; k++) { const n = new THREE.Mesh(new THREE.BoxGeometry(r * 1.7, 0.02, 0.018), vlKhung); n.rotation.z = k * PI / 4; n.position.z = z; g.add(n); }
+  }
+  if (truc) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2 * rongTruc, 14), vlKhung); t.rotation.x = PI2; g.add(t); }
+  dsNhong.push({ g, r, chieu });
+  return g;
+}
+const NHONG_VAO = [XC.xNhongVao, Y_TREN_VAO - XC.rNhongVao], NHONG_RA = [X_NHONG_RA, Y_TREN_RA - XC.rNhongRa];
+nhong(...NHONG_VAO, XC.rNhongVao, XC.zXich + 0.01, 1);
+nhong(...NHONG_RA, XC.rNhongRa, XC.zXich + 0.01, 1);
+const NHONG_NAP = [[XN.xVao + XN.rNhong, Y_NAP_TREN - XN.rNhong], [L - XN.xVao - XN.rNhong, Y_NAP_TREN - XN.rNhong]];
+for (const [x, y] of NHONG_NAP) nhong(x, y, XN.rNhong, XN.zXich + 0.01, -1, true, HZ - 0.01);
+// Dong co keo xich chen (dat o nhong dau ra, phia sau) - HMI "Chen chien" 24,8 Hz
+hop(0.28, 0.28, 0.32, NHONG_RA[0], NHONG_RA[1], -0.86, vlMotor, scene, true);
+ong([NHONG_RA[0], NHONG_RA[1], -1.02], [NHONG_RA[0], NHONG_RA[1], -1.3], 0.12, vlMotor);
+ong([NHONG_RA[0], NHONG_RA[1], -0.7], [NHONG_RA[0], NHONG_RA[1], -0.55], 0.03, vlKhung);
+// Ray do xich: nhanh tren dau vao / dau ra, nhanh hoi duoi chao; khung 2 dau
+for (const s of [-1, 1]) {
+  const z = s * (XC.zXich + 0.02);
+  hop(X_XUONG_VAO - XC.xNhongVao, 0.02, 0.04, (X_XUONG_VAO + XC.xNhongVao) / 2, Y_TREN_VAO - 0.035, z, vlKhung);
+  hop(X_NHONG_RA - X_LEN_RA, 0.02, 0.04, (X_NHONG_RA + X_LEN_RA) / 2, Y_TREN_RA - 0.035, z, vlKhung);
+  hop(L - 0.4 - XC.xBatDauXeo, 0.02, 0.04, (L - 0.4 + XC.xBatDauXeo) / 2, Y_HOI_XICH - 0.04, z, vlKhung);
+  tamNghieng(XC.xBatDauXeo, Y_HOI_XICH - 0.04, DIEM_XEO_VAO[0] + 0.3, Y_HOI_XICH - 0.04 + (DIEM_XEO_VAO[1] - Y_HOI_XICH) * (XC.xBatDauXeo - DIEM_XEO_VAO[0] - 0.3) / (XC.xBatDauXeo - DIEM_XEO_VAO[0]), 0.04, 0.02, z, vlKhung);
+  for (const x of [XC.xNhongVao, -2.4, -0.67]) {           // cot khung dau vao (vi tri chan theo ban ve dau chien - UOC LUONG)
+    const yT = x === XC.xNhongVao ? NHONG_VAO[1] : Y_TREN_VAO - 0.045;
+    hop(0.06, yT - 0.03, 0.06, x, (yT + 0.03) / 2, s * (XC.zXich + 0.13), vlKhung, scene, true);
+  }
+  for (const x of [L + 0.9, X_NHONG_RA]) { const yT = x === X_NHONG_RA ? NHONG_RA[1] : Y_TREN_RA - 0.045; hop(0.06, yT - 0.03, 0.06, x, (yT + 0.03) / 2, s * (XC.zXich + 0.13), vlKhung, scene, true); }
+  for (const x of X_COT) hop(0.03, Y_DAM - Y_HOI_XICH, 0.03, x, (Y_DAM + Y_HOI_XICH) / 2 - 0.02, s * (XC.zXich + 0.05), vlKhung);   // quang treo ray nhanh hoi
+}
+
+// ---- May hung: 8 mang hung (tu dao cat - khu 7) -> hoc do 4 canh khe -> 8 pheu -> chen (anh 6) ----
+const XP = CH.phieu.x, Y_ROTOR = Y_TREN_VAO + 0.43;
+const nhomMayHung = new THREE.Group(); nhomMayHung.visible = CH.hienMayHung; scene.add(nhomMayHung);
+let rotorKhe = null;
+{
+  const G = nhomMayHung;
+  const vlXanhDuong = new THREE.MeshStandardMaterial({ color: 0x3466b0, metalness: 0.4, roughness: 0.45 });
+  hop(0.03, 0.62, 2 * XC.zXich + 0.24, XP - 0.17, Y_TREN_VAO + 0.47, 0, vlXanhDuong, G, true);       // tam lung xanh
+  for (const s of [-1, 1]) hop(0.34, 0.34, 0.02, XP, Y_ROTOR, s * (XC.zXich + 0.11), vlXanhDuong, G, true);
+  const vo = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 2 * XC.zXich + 0.2, 28, 1, true, PI * 0.15, PI * 1.2), vlChup);
+  vo.rotation.x = PI2; vo.position.set(XP, Y_ROTOR, 0); vo.renderOrder = 11; G.add(vo);
+  rotorKhe = new THREE.Group(); rotorKhe.position.set(XP, Y_ROTOR, 0); G.add(rotorKhe);
+  for (let k = 0; k < 2; k++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 2 * XC.zXich + 0.15), vlInox); c.rotation.z = k * PI2; rotorKhe.add(c); }
+  ong([XP, Y_ROTOR, -XC.zXich - 0.2], [XP, Y_ROTOR, XC.zXich + 0.2], 0.022, vlKhung, G);
+  for (const z of Z_CHEN) {
+    const ph = new THREE.Mesh(new THREE.CylinderGeometry(0.106 / Math.SQRT2 * 1.0, 0.078 / Math.SQRT2 * 1.0, 0.26, 4, 1, true), vlInoxHaiMat);
+    ph.rotation.y = PI / 4; ph.position.set(XP, Y_TREN_VAO + CH.caoChen + 0.04 + 0.13, z); G.add(ph);
+    const yA = Y_ROTOR + 0.42, yB = Y_ROTOR + 0.1;                      // mang hung nghieng tu phia dao cat xuong hoc
+    tamNghieng(XP - 0.62, yA, XP - 0.06, yB, 0.105, 0.004, z, vlInoxHaiMat, G);
+    for (const dz of [-0.053, 0.053]) tamNghieng(XP - 0.62, yA + 0.025, XP - 0.06, yB + 0.025, 0.003, 0.05, z + dz, vlInoxHaiMat, G);
+  }
+}
+// ---- 2 ong xit khi sua mi + quat thoi (HMI "Xit khi") ----
+// ---- 2 ong xit khi nen sua mi (THAT): ong 1 tron O34; ong 2 hai dau tron O34 + giua vuong 40x40.
+//      2 ong xit qua lai (doc truc ong, ngang may) nho motor + cam lech tam bien quay -> tinh tien; truot trong 2 khoi nhua trang
+//      THAT (Lucas 06/12 22:44): tam 2 ong cach 127 mm (= buoc hang chen); motor NAM NGANG, cung phia bom tuan hoan (phia sau);
+//      banh cam vuong goc voi 2 ong. Cach hieu trong mo hinh [CHO XAC NHAN]: truc motor doc may (x), banh cam quay trong mat
+//      phang dung y-z, chot lech tam chay trong ranh dung cua gong noi 2 dau sau ong -> 2 ong tinh tien doc truc (z) ----
+const XK = CH.xitKhi, Y_XIT = Y_TREN_VAO + CH.caoChen + 0.045, Z_KHOI = XC.zXich + 0.13, Z_DAU_ONG = Z_KHOI + 0.22;
+const nhomXit = new THREE.Group(); scene.add(nhomXit);              // phan chuyen dong qua lai (2 ong + gong)
+let camXit = null;
+{
+  const vlNhuaTrang = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.6 });
+  const rK = XK.dk / 2, x1 = XK.x[0], x2 = XK.x[1];
+  ong([x1, Y_XIT, -Z_DAU_ONG], [x1, Y_XIT, Z_DAU_ONG], rK, vlInoxToi, nhomXit, true);                                  // ong 1: tron O34
+  ong([x2, Y_XIT, -Z_DAU_ONG], [x2, Y_XIT, -XK.daiVuong / 2], rK, vlInoxToi, nhomXit, true);                           // ong 2: dau tron
+  ong([x2, Y_XIT, XK.daiVuong / 2], [x2, Y_XIT, Z_DAU_ONG], rK, vlInoxToi, nhomXit, true);
+  const vg = new THREE.Mesh(new THREE.BoxGeometry(XK.vuong, XK.vuong, XK.daiVuong), vlInoxToi); vg.position.set(x2, Y_XIT, 0); vg.castShadow = true; nhomXit.add(vg);   // giua vuong 40x40
+  for (const x of [x1, x2]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 2 * XC.zXich - 0.06), vlDen); k.position.set(x, Y_XIT - rK - 0.002, 0); nhomXit.add(k); }   // dai lo phun mat duoi
+  hop(x2 - x1 + 0.08, 0.05, 0.05, (x1 + x2) / 2, Y_XIT, -Z_DAU_ONG, vlKhung, nhomXit, true);                          // gong noi 2 dau sau ong
+  for (const sz of [-1, 1]) hop(0.03, 0.2, 0.008, (x1 + x2) / 2 + 0.01, Y_XIT, -Z_DAU_ONG - 0.06 + sz * 0.017, vlKhung, nhomXit, true);   // 2 tam ranh dung (scotch yoke), chot cam chay giua
+  hop(0.03, 0.012, 0.05, (x1 + x2) / 2 + 0.01, Y_XIT + 0.1, -Z_DAU_ONG - 0.045, vlKhung, nhomXit);
+  for (const s of [-1, 1]) {                                                                                           // 2 khoi nhua dan huong (dung yen)
+    hop(x2 - x1 + 0.16, 0.09, 0.07, (x1 + x2) / 2, Y_XIT, s * Z_KHOI, vlNhuaTrang, scene, true);
+    hop(0.04, Y_XIT - 0.08, 0.04, x1 - 0.1, (Y_XIT - 0.08) / 2 + 0.02, s * Z_KHOI, vlKhung, scene, true);
+  }
+  // motor nam ngang + hop so + banh cam lech tam (phia SAU may, cung phia bom tuan hoan)
+  const xm = (x1 + x2) / 2 + 0.07, zc = -Z_DAU_ONG - 0.06, xMotor = xm + 0.05;
+  const gc = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.022, 28), vlCam); gc.geometry.rotateZ(PI2); gc.geometry.translate(0, 0, XK.hanhTrinh);
+  camXit = gc; camXit.position.set(xm - 0.02, Y_XIT, zc); scene.add(camXit);                                         // banh cam (truc doc x)
+  const chot = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 12), vlGang); chot.rotation.z = PI2; chot.position.set(-0.03, 0, XK.hanhTrinh); camXit.add(chot);
+  ong([xMotor, Y_XIT, zc], [xMotor + 0.12, Y_XIT, zc], 0.012, vlKhung);                                             // truc
+  hop(0.14, 0.15, 0.15, xMotor + 0.19, Y_XIT, zc, vlMotor, scene, true);                                             // hop so
+  ong([xMotor + 0.26, Y_XIT, zc], [xMotor + 0.6, Y_XIT, zc], 0.07, vlMotor);                                         // dong co nam ngang
+  hop(0.5, 0.03, 0.2, xMotor + 0.38, Y_XIT - 0.09, zc, vlKhung, scene, true);                                        // de motor
+  for (const dx of [0.18, 0.58]) hop(0.04, Y_XIT - 0.1, 0.04, xMotor + dx, (Y_XIT - 0.1) / 2, zc, vlKhung, scene, true);
+  // khi nen: ong cap tu tren xuong (phia truoc) -> van bi + bo loc dieu ap -> 2 ong mem vao dau truoc 2 ong xit
+  const zk = Z_DAU_ONG + 0.12;
+  tuyenOng([[xm, 2.4, zk], [xm, Y_XIT + 0.25, zk], [x1, Y_XIT + 0.25, zk]], 0.016, vlInox);
+  hop(0.1, 0.16, 0.1, xm, Y_XIT + 0.5, zk, vlMotor, scene, true);
+  vanTay(xm, Y_XIT + 0.75, zk, 0.025, -1);
+  for (const x of [x1, x2]) tuyenOng([[x, Y_XIT + 0.25, zk], [x, Y_XIT + 0.06, zk], [x, Y_XIT, Z_DAU_ONG]], 0.012, new THREE.MeshStandardMaterial({ color: 0x1d5fa8, roughness: 0.6 }));
+  tuyenOng([[x1, Y_XIT + 0.25, zk], [x2, Y_XIT + 0.25, zk]], 0.016, vlInox);
+}
+function capNhatXit(tGiay) {
+  const g = 2 * PI * XK.lanPhut / 60 * tGiay;
+  nhomXit.position.z = XK.hanhTrinh * Math.cos(g);           // cam lech tam: dich chuyen = e.cos(goc)
+  camXit.rotation.x = g;                                       // quay quanh truc x: lech tam theo z = e.cos(g)
+}
+// ---- Bang tai sau chien: day PU tron O8 (THAT) chay song song tren 2 puly ranh (-> lam nguoi) ----
+let texBangTai = null;
+const SO_DAY_PU = Math.floor(1.0 / CH.bangTai.buocDay) + 1;
+{
+  const BT = CH.bangTai, rD = BT.dkDay / 2, rP = 0.05, x0 = X_BT0, x1 = X_BT0 + BT.dai;
+  const cvPU = taoCanvas(64, 8, (g, w, h) => { g.fillStyle = '#e07b22'; g.fillRect(0, 0, w, h); g.fillStyle = '#b85a10'; g.fillRect(0, 0, 6, h); });
+  texBangTai = taoTex(cvPU, BT.dai / 0.1, 1);
+  const vlPU = new THREE.MeshStandardMaterial({ map: texBangTai, roughness: 0.55, metalness: 0 });
+  const ds = [];
+  for (let k = 0; k < SO_DAY_PU; k++) {
+    const z = -0.5 + k * BT.buocDay;
+    for (const y of [Y_BT - rD, Y_BT - 2 * rP + rD - 0.002]) {                // nhanh tren / nhanh hoi
+      const g = new THREE.CylinderGeometry(rD, rD, BT.dai, 6, 1, true); g.rotateZ(PI2); g.translate((x0 + x1) / 2, y, z); ds.push(g);
+    }
+  }
+  const mPU = new THREE.Mesh(mergeGeometries(ds), vlPU); mPU.castShadow = true; mPU.receiveShadow = true; scene.add(mPU);
+  for (const x of [x0, x1]) {                                                 // puly ranh 2 dau
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(rP, rP, 1.04, 28), vlInox); p.rotation.x = PI2; p.position.set(x, Y_BT - rP, 0); scene.add(p);
+    ong([x, Y_BT - rP, -0.62], [x, Y_BT - rP, 0.62], 0.015, vlKhung);
+  }
+  hop(0.22, 0.22, 0.26, x1, Y_BT - rP, -0.75, vlMotor, scene, true);         // dong co bang tai (HMI "BT sau chien" 7,1 Hz)
+  for (const s of [-1, 1]) {
+    hop(CH.bangTai.dai, 0.08, 0.03, X_BT0 + CH.bangTai.dai / 2, Y_BT - 0.06, s * 0.55, vlKhung, scene, true);
+    for (const x of [X_BT0 + 0.2, X_BT0 + CH.bangTai.dai - 0.2]) hop(0.05, Y_BT - 0.07, 0.05, x, (Y_BT - 0.07) / 2, s * 0.5, vlKhung, scene, true);
+  }
+}
+// ---- Xich cao bon cao: nhanh duoi keo theo day hoc ve phia SAU (cung phia bom - THAT) -> len mang nghieng -> thung mi vun ----
+const SZ_CAO = -1;                                   // -1: ra phia sau (-Z), +1: ra phia truoc
+const Y_DAY_CAO = Y_DAY_BC + 0.035, Y_DINH_CAO = Y_MIENG + 0.25, Z_DINH_CAO = SZ_CAO * (HZ + 0.55);
+const dgCao = taoTuyen([[X_BC_TAM, Y_DAY_CAO, -SZ_CAO * (HZ - 0.05)], [X_BC_TAM, Y_DAY_CAO, SZ_CAO * (HZ - 0.02)], [X_BC_TAM, Y_DINH_CAO, Z_DINH_CAO],
+  [X_BC_TAM, Y_DINH_CAO + 0.07, Z_DINH_CAO - SZ_CAO * 0.05], [X_BC_TAM, Y_DAY_CAO + 0.09, SZ_CAO * (HZ - 0.12)], [X_BC_TAM, Y_DAY_CAO + 0.09, -SZ_CAO * (HZ - 0.05)], [X_BC_TAM, Y_DAY_CAO, -SZ_CAO * (HZ - 0.05)]]);
+const N_CAO = Math.floor(dgCao.dai / 0.15);
+const canhCao = new THREE.InstancedMesh(new THREE.BoxGeometry(CH.rongBonCao - 0.05, 0.045, 0.006), vlInoxToi, N_CAO);
+canhCao.instanceMatrix.setUsage(THREE.DynamicDrawUsage); canhCao.frustumCulled = false; scene.add(canhCao);
+{
+  const za = SZ_CAO * (HZ - 0.02), ya = Y_DAY_CAO - 0.02, dz = Z_DINH_CAO - za, dy = Y_DINH_CAO - ya, dai = Math.hypot(dz, dy);
+  const g = new THREE.Group(); g.position.set(X_BC_TAM, (ya + Y_DINH_CAO) / 2, (za + Z_DINH_CAO) / 2); g.rotation.x = SZ_CAO * -Math.atan2(dy, Math.abs(dz)); scene.add(g);
+  const w = CH.rongBonCao + 0.04;
+  const day = new THREE.Mesh(new THREE.BoxGeometry(w, 0.006, dai), vlInox); day.position.y = -0.03; g.add(day);
+  for (const sx of [-1, 1]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.14, dai), vlInox); v.position.set(sx * w / 2, 0.03, 0); g.add(v); }
+  const nap = new THREE.Mesh(new THREE.BoxGeometry(w, 0.004, dai * 0.6), vlChup); nap.position.set(0, 0.1, SZ_CAO * dai * 0.15); nap.renderOrder = 11; g.add(nap);
+  ong([X_BC_TAM - 0.25, Y_DINH_CAO + 0.035, Z_DINH_CAO], [X_BC_TAM + 0.25, Y_DINH_CAO + 0.035, Z_DINH_CAO], 0.02, vlKhung);
+  hop(0.14, 0.14, 0.18, X_BC_TAM + 0.32, Y_DINH_CAO + 0.035, Z_DINH_CAO, vlMotor, scene, true);
+  const mang = hop(CH.rongBonCao + 0.04, 0.006, 0.28, X_BC_TAM, Y_DINH_CAO - 0.12, Z_DINH_CAO + SZ_CAO * 0.13, vlInox); mang.rotation.x = SZ_CAO * 0.7;
+  const zT = Z_DINH_CAO + SZ_CAO * 0.3, h = 0.45;
+  hop(0.6, 0.02, 0.5, X_BC_TAM, 0.06, zT, vlXanhLa, scene, true);
+  for (const [w2, d2, x2, z2] of [[0.6, 0.02, 0, -0.24], [0.6, 0.02, 0, 0.24], [0.02, 0.5, -0.29, 0], [0.02, 0.5, 0.29, 0]]) hop(w2, h, d2, X_BC_TAM + x2, 0.06 + h / 2, zT + z2, vlXanhLa, scene, true);
+  const can = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.46), new THREE.MeshStandardMaterial({ color: 0x7a4a1c, roughness: 0.9 }));
+  can.rotation.x = -PI2; can.position.set(X_BC_TAM, 0.3, zT); scene.add(can);
+}
+
+// ---- Tien do chien theo s: chieu dai da ngap dau (giua chen duoi muc dau, trong chao) ----
+const DS_NGAP = 0.01, NS_NGAP = Math.ceil(DUONG_CHEN.dai / DS_NGAP);
+const NGAP = new Float32Array(NS_NGAP + 1);
+let TONG_NGAP = 1;
+function capNhatNgap() {
+  const yDau = Y_DAY + CH.mucDau;
+  NGAP[0] = 0;
+  for (let i = 1; i <= NS_NGAP; i++) {
+    const p = diemTrenDuong(DUONG_CHEN, i * DS_NGAP, CH.caoChen / 2);
+    const ngap = p.x > 0 && p.x < L && p.y < yDau && i * DS_NGAP > S_PHEU && i * DS_NGAP < S_DO;
+    NGAP[i] = NGAP[i - 1] + (ngap ? DS_NGAP : 0);
+  }
+  TONG_NGAP = Math.max(1e-6, NGAP[NS_NGAP]);
+}
+function tienDo(s) { const i = Math.min(NS_NGAP, Math.max(0, Math.round(s / DS_NGAP))); return NGAP[i] / TONG_NGAP; }
+capNhatNgap();
+
+// ---- Cap nhat chuyen dong (moi khung hinh) ----
+let quangXich = 0, quangNap = 0, quangCao = 0;
+const _mm = new THREE.Matrix4(), _qq = new THREE.Quaternion(), _pp = new THREE.Vector3(), _ss = new THREE.Vector3(1, 1, 1), _ZZ = new THREE.Vector3(0, 0, 1), _cc = new THREE.Color();
+const _Zc = new THREE.Vector3(0, 0, 1), _dc = new THREE.Vector3(), _pc = [0, 0, 0], _pc2 = [0, 0, 0];
+function capNhatXich(dtSim) {
+  const ds = V_XICH / 60 * dtSim;
+  quangXich = (quangXich + ds) % DUONG_CHEN.dai; quangNap = (quangNap + ds) % DUONG_NAP.dai;
+  let nMi = 0;
+  for (let k = 0; k < N_HANG; k++) {
+    const s = (k * BUOC_THUC + quangXich) % DUONG_CHEN.dai;
+    const p = diemTrenDuong(DUONG_CHEN, s);
+    _qq.setFromAxisAngle(_ZZ, p.goc);
+    _pp.set(p.x, p.y, 0); _mm.compose(_pp, _qq, _ss); thanhHang.setMatrixAt(k, _mm);
+    const coMi = s >= S_PHEU && s < S_DO;
+    if (coMi) _cc.copy(MAU_SONG).lerp(MAU_CHIN, Math.min(1, Math.max(0, (SP.W0 / SP.S - amTai(s)) / (SP.W0 / SP.S - SP.W / SP.S))));
+    for (let i = 0; i < CH.soChen; i++) {
+      _pp.set(p.x, p.y, Z_CHEN[i]); _mm.compose(_pp, _qq, _ss); chen.setMatrixAt(k * CH.soChen + i, _mm);
+      if (coMi && nMi < SO_MI_MAX) { miKhoi.setMatrixAt(nMi, _mm); miKhoi.setColorAt(nMi, _cc); nMi++; }
+    }
+    const sau = s - S_DO;                                  // mi roi xuong bang tai roi chay sang khu lam nguoi
+    if (sau >= 0 && sau < DAI_ROI + DAI_BT_S) {
+      let x, y, g;
+      if (sau < DAI_ROI) { const u = sau / DAI_ROI; x = DIEM_DO.x + 0.1 * u; y = DIEM_DO.y + (Y_BT - DIEM_DO.y) * u * u; g = -PI2 * (1 - u); }
+      else { x = DIEM_DO.x + 0.1 + (sau - DAI_ROI) * CH.bangTai.tyLeTocDo; y = Y_BT; g = 0; }
+      _qq.setFromAxisAngle(_ZZ, g);
+      for (let i = 0; i < CH.soChen; i++) { if (nMi >= SO_MI_MAX) break; _pp.set(x, y, Z_CHEN[i]); _mm.compose(_pp, _qq, _ss); miKhoi.setMatrixAt(nMi, _mm); miKhoi.setColorAt(nMi, MAU_CHIN); nMi++; }
+    }
+  }
+  miKhoi.count = nMi;
+  for (let k = 0; k < N_NAP; k++) {
+    const s = (k * BUOC_NAP + quangNap) % DUONG_NAP.dai, p = diemTrenDuong(DUONG_NAP, s, -0.004);
+    _qq.setFromAxisAngle(_ZZ, p.goc); _pp.set(p.x, p.y, 0); _mm.compose(_pp, _qq, _ss); tamNap.setMatrixAt(k, _mm);
+  }
+  for (const m of [chen, thanhHang, miKhoi, tamNap]) m.instanceMatrix.needsUpdate = true;
+  if (miKhoi.instanceColor) miKhoi.instanceColor.needsUpdate = true;
+  for (const n of dsNhong) n.g.rotation.z -= n.chieu * ds / n.r;
+  for (const x of dsTexXich) x.t.offset.x = (x.t.offset.x - ds / 0.0635) % 1;
+  if (texBangTai) texBangTai.offset.x = (texBangTai.offset.x - ds * CH.bangTai.tyLeTocDo / 0.1) % 1;
+  rotorKhe.rotation.z = -(quangXich / CH.buocHang) * PI2;      // moi hang chen: hoc 4 canh quay 1/4 vong
+  // xich cao (cham, GIA DINH 0,05 m/s)
+  quangCao = (quangCao + 0.05 * dtSim) % dgCao.dai;
+  for (let k = 0; k < N_CAO; k++) {
+    const s = (k * dgCao.dai / N_CAO + quangCao) % dgCao.dai;
+    diemTheoS(dgCao, s, _pc); diemTheoS(dgCao, Math.min(dgCao.dai, s + 0.01), _pc2);
+    _dc.set(_pc2[0] - _pc[0], _pc2[1] - _pc[1], _pc2[2] - _pc[2]).normalize();
+    if (_dc.lengthSq() < 0.5) _dc.set(0, 0, 1);
+    _qq.setFromUnitVectors(_Zc, _dc); _pp.set(_pc[0], _pc[1] + 0.02, _pc[2]); _mm.compose(_pp, _qq, _ss); canhCao.setMatrixAt(k, _mm);
+  }
+  canhCao.instanceMatrix.needsUpdate = true;
+}
+// Thoi gian mi ngap dau (s) theo muc dau hien tai
+const thoiGianNgap = () => TONG_NGAP / (V_XICH / 60);
+
+if (CH.hienMayHung) nhan('Máy hứng · <small>8 máng (từ dao cắt – khu 7) → hộc đổ 4 cánh khế → 8 phễu → chén</small>', XP, Y_ROTOR + 0.62, 0.3);
+else nhan('Mì vào chén · <small>cụm dao cắt + máy hứng: đã bỏ khỏi mô hình</small>', XP, Y_TREN_VAO + 0.35, 0.3);
+nhan(`2 ống xịt khí nén sửa mì · <small>Ø34 tròn · Ø34 + vuông 40×40 · tâm cách 127 mm · xịt qua lại ±${mm(XK.hanhTrinh)} mm, ${XK.lanPhut} lần/phút (giả định)</small>`, (XK.x[0] + XK.x[1]) / 2, Y_XIT + 0.3, 0.2);
+nhan(`Xích chén · <small>8 chén/hàng × bước ${mm(CH.buocHang)} · ${N_HANG} hàng</small>`, XC.xNhongVao + 0.3, Y_TREN_VAO - 0.3, XC.zXich + 0.3);
+nhan(`Xích nắp · <small>tấm nắp đè mì không nổi · ${N_NAP} tấm</small>`, X_GIUA - 4, Y_NAP_TREN + 0.12, XN.zXich + 0.1);
+nhan('Nhánh hồi xích chén · <small>chén úp, dưới chảo (cao độ giả định)</small>', X_GIUA + 2, Y_HOI_XICH - 0.12, XC.zXich + 0.25);
+nhan(`Băng tải dây PU Ø${mm(CH.bangTai.dkDay)} · <small>${SO_DAY_PU} dây, bước ${mm(CH.bangTai.buocDay)} (giả định) → làm nguội (khu 9)</small>`, X_BT0 + CH.bangTai.dai * 0.6, Y_BT + 0.15, 0.6);
+nhan('Nhông đầu ra · <small>chén lật, mì rơi xuống băng tải</small>', NHONG_RA[0], Y_TREN_RA + 0.2, XC.zXich + 0.2);
+const dsNhanGanXich = [
+  nhan('Nhông đầu vào · <small>xích chén</small>', NHONG_VAO[0], NHONG_VAO[1] + 0.22, XC.zXich + 0.2),
+  nhan('Nhông xích nắp', NHONG_NAP[0][0], NHONG_NAP[0][1] + 0.18, XN.zXich + 0.15),
+  nhan('Nhông xích nắp', NHONG_NAP[1][0], NHONG_NAP[1][1] + 0.18, XN.zXich + 0.15),
+  nhan(`Chén khuôn mới · <small>miệng 107 R28 · đáy 103 · cao 27 · lỗ Ø3,2</small>`, 2.2, Y_CHEN_DAY + 0.09, 0.2),
+  nhan('Motor nằm ngang + bánh cam · <small>phía sau, cùng phía bơm · quay → tịnh tiến (cách hiểu chờ xác nhận)</small>', XK.x[1] + 0.4, Y_XIT + 0.2, -Z_DAU_ONG - 0.1),
+  nhan('Khối nhựa dẫn hướng', XK.x[1] + 0.1, Y_XIT + 0.08, Z_KHOI + 0.05),
+  nhan('Khí nén · <small>van + lọc điều áp</small>', (XK.x[0] + XK.x[1]) / 2, Y_XIT + 0.85, Z_DAU_ONG + 0.15),
+  nhan('Động cơ xích chén · <small>HMI 24,8 Hz</small>', NHONG_RA[0], NHONG_RA[1] + 0.25, -1.1),
+  nhan('Thùng mì vụn · <small>cùng phía bơm</small>', X_BC_TAM, 0.62, Z_DINH_CAO + SZ_CAO * 0.3)
+];
+
+/* =====================================================================
+   19. BUOC 3 - MO HINH CHIEN: AM - DAU - NHIET DOC CHAO + CAN BANG NHIET + SOI / HOI LEN ONG KHOI
+       - Vat: chat kho S = m_ra.(1 - am_ra - dau_ra) (coi khong mat chat kho); nuoc vao W0 = S.am_vao/(1 - am_vao)
+       - Toc do bay hoi (co so kho X = W/S), chi khi chen ngap dau va sau thoi gian tre gia nhiet:
+            dX/dt = -K.(T_dau(x) - T_soi)                 khi X > Xc   (giai doan toc do khong doi)
+            dX/dt = -K.(T_dau(x) - T_soi).X/Xc            khi X <= Xc  (giai doan giam toc)
+         K hieu chinh 1 lan voi dieu kien mac dinh (HMI 06/12, muc dau mac dinh, 60 hang/phut) de am ra = 1,3 % (THAT)
+         -> sau do giu co dinh: doi nhiet do / toc do / muc dau -> du bao am ra (minh hoa xu huong, khong phai so do)
+       - Dau ngam: ty le voi nuoc da bay hoi (dau thay cho nuoc), he so hieu chinh tu 17 % dau ra (THAT)
+       - Nhiet do dau doc chao: noi suy tuyen tinh giua 4 nhiet ke (sau moi lam 0,15 m) - GIA DINH
+   ===================================================================== */
+const SPM = CH.sanPham;
+const X_NK = X_LAM.map(x => x + 0.15);                                     // vi tri nhiet ke
+const TT3 = { tDau: CH.lam.map(l => (l.pv[0] + l.pv[1]) / 2) };           // nhiet do dau tung lam (TB 2 ben, sua duoc)
+function tDauTai(x) {
+  const t = TT3.tDau;
+  if (x <= X_NK[0]) return t[0];
+  for (let i = 1; i < 4; i++) if (x <= X_NK[i]) return t[i - 1] + (t[i] - t[i - 1]) * (x - X_NK[i - 1]) / (X_NK[i] - X_NK[i - 1]);
+  return t[3];
+}
+const VUNG = [0, (X_LAM[0] + X_LAM[1]) / 2, (X_LAM[1] + X_LAM[2]) / 2, (X_LAM[2] + X_LAM[3]) / 2, L];   // ranh gioi vung anh huong tung lam
+const vungCua = x => x < VUNG[1] ? 0 : x < VUNG[2] ? 1 : x < VUNG[3] ? 2 : 3;
+const X_S = new Float32Array(NS_NGAP + 1), E_S = new Float32Array(NS_NGAP + 1);    // am co so kho & toc do bay hoi (g/s/vat) theo s
+let K_CHIEN = 2.5e-4;
+const SP = {};
+function moPhongChien(K, ghi) {
+  const S = SPM.khoiLuongRa * 1000 * (1 - SPM.amRa - SPM.dauRa);         // g chat kho / vat
+  const W0 = S * SPM.amVao / (1 - SPM.amVao), X0 = W0 / S, v = V_XICH / 60, dt = DS_NGAP / v;
+  const yDau = Y_DAY + CH.mucDau;
+  let X = X0, tNgap = 0;
+  const vung = [0, 1, 2, 3].map(() => ({ g: 0, t: 0, q: 0, eMax: 0, dai: 0, tSum: 0, n: 0 }));
+  for (let i = 0; i <= NS_NGAP; i++) {
+    const s = i * DS_NGAP;
+    let e = 0;
+    if (s > S_PHEU && s < S_DO) {
+      const p = diemTrenDuong(DUONG_CHEN, s, CH.caoChen / 2);
+      if (p.x > 0 && p.x < L && p.y < yDau) {
+        tNgap += dt;
+        const T = tDauTai(p.x), vg = vung[vungCua(p.x)];
+        vg.t += dt; vg.dai += DS_NGAP; vg.tSum += T; vg.n++;
+        if (tNgap > SPM.treGiaNhiet) {
+          const r = K * Math.max(0, T - SPM.tSoi) * (X > SPM.Xc ? 1 : X / SPM.Xc);
+          const dX = Math.min(X * 0.999, r * dt);
+          X -= dX; e = dX * S / dt;                                          // g/s
+          vg.g += dX * S; vg.eMax = Math.max(vg.eMax, e);
+          vg.q += dX * S * (SPM.cpNuoc * (SPM.tSoi - SPM.tMiVao) + SPM.hfg100 + SPM.cpHoi * (T - SPM.tSoi));   // J / vat
+        }
+      }
+    }
+    if (ghi) { X_S[i] = X; E_S[i] = e; }
+  }
+  return { S, W0, X0, X, tNgap, vung };
+}
+function hieuChinhK() {                                                      // chia doi de am ra = amRa (THAT) o dieu kien mac dinh
+  const S = SPM.khoiLuongRa * 1000 * (1 - SPM.amRa - SPM.dauRa), Xe = SPM.khoiLuongRa * 1000 * SPM.amRa / S;
+  let lo = 1e-6, hi = 1e-2;
+  for (let k = 0; k < 50; k++) { const m = Math.sqrt(lo * hi); if (moPhongChien(m, false).X > Xe) lo = m; else hi = m; }
+  K_CHIEN = Math.sqrt(lo * hi);
+}
+let E_MAX = 1;
+function tinhBuoc3() {
+  const r = moPhongChien(K_CHIEN, true);
+  const S = r.S, W = r.X * S, mRaRef = SPM.khoiLuongRa * 1000;
+  const heSoDau = (mRaRef * SPM.dauRa) / (r.W0 - mRaRef * SPM.amRa);      // g dau / g nuoc bay hoi (hieu chinh)
+  const F = heSoDau * (r.W0 - W), m = S + W + F;
+  const N = TT.hangPhut * CH.soChen * 60;                                    // vat/h
+  const tTB = r.vung.reduce((a, v) => a + v.tSum, 0) / Math.max(1, r.vung.reduce((a, v) => a + v.n, 0));
+  const qBayHoi = r.vung.reduce((a, v) => a + v.q, 0);                      // J/vat
+  SPM.tMiRa = TT.tDauRa - SPM.chenhMiRa;
+  const qKho = S * SPM.cpKho * (SPM.tMiRa - SPM.tMiVao), qNuoc = W * SPM.cpNuoc * (SPM.tMiRa - SPM.tMiVao);
+  const qBoSung = F * CH.cpDau * (tTB - SPM.tDauBoSung);
+  const kW = j => j * N / 3600 / 1000;
+  Object.assign(SP, {
+    N, S, W0: r.W0, W, F, m, am: W / m, dau: F / m, tNgap: r.tNgap, tTB,
+    bayHoi: (r.W0 - W) * N / 1000, dauTheo: F * N / 1000,                    // kg/h
+    qBayHoi: kW(qBayHoi), qKho: kW(qKho + qNuoc), qBoSung: kW(qBoSung),
+    vung: r.vung.map(v => ({ ...v, kgh: v.g * N / 1000, kW: kW(v.q), tTB: v.n ? v.tSum / v.n : NaN }))
+  });
+  SP.qSanPham = SP.qBayHoi + SP.qKho + SP.qBoSung;
+  SP.qHoi = TT.hoi * noiSuy(BANG_HFG, CH.apHoiVaoBon + 1.01325) / 3600;
+  SP.tonThat = SP.qHoi - SP.qSanPham;
+  // Du bao hoi khi co hang = hoi ly thuyet cho san pham + hoi khi chay khong tai (ton that nen da do duoc)
+  const hfgBon = noiSuy(BANG_HFG, CH.apHoiVaoBon + 1.01325);
+  SP.hoiLT = SP.qSanPham * 3600 / hfgBon;
+  SP.hoiKT = (CH.hoiKhongTai[0] + CH.hoiKhongTai[1]) / 2;
+  SP.qKT = SP.hoiKT * hfgBon / 3600;
+  SP.hoiDuBao = SP.hoiLT + SP.hoiKT;
+  SP.turnover = CH.khoiLuongDauHeThong / Math.max(1e-6, SP.dauTheo);
+  const eMax = Math.max(...SP.vung.map(v => v.eMax), 1e-9);
+  SP.vung.forEach(v => { const k = v.eMax / eMax; v.soi = k >= 0.85 ? 'sôi mạnh' : k >= 0.6 ? 'sôi vừa' : k >= 0.3 ? 'sôi nhẹ' : 'lăn tăn'; v.tyLe = k; });
+  E_MAX = Math.max(...E_S, 1e-9);
+  SP.heSoDau = heSoDau;
+  tinhEX(); capNhatMatDau();
+}
+const eTai = s => E_S[Math.min(NS_NGAP, Math.max(0, Math.round(s / DS_NGAP)))];
+const amTai = s => X_S[Math.min(NS_NGAP, Math.max(0, Math.round(s / DS_NGAP)))];
+
+/* ---- 19b. MAT DAU SONG: shader theo du lieu doc chao (512 diem theo x) ----
+     R = nhiet do dau T(x) · G = van toc dong dau v(x) (m/s, co dau) · B = toc do bay hoi E(x) · A = dau phun len tai lam
+     v(x): lam 1-3 chay +x ve bon cao (cong don luu luong cac lam), lam 4 chay -x ve bon cao; tiet dien = rong chao x muc dau (bo qua chen / mi) */
+const N_MD = 512, V_MD_MAX = 0.5, duLieuMD = new Uint8Array(N_MD * 4);
+const texMD = new THREE.DataTexture(duLieuMD, N_MD, 1, THREE.RGBAFormat); texMD.magFilter = texMD.minFilter = THREE.LinearFilter; texMD.needsUpdate = true;
+const E_X = new Float32Array(N_MD);
+const vlMatDau = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { uT: { value: 0 }, uMap: { value: texMD }, uX0: { value: 0 }, uX1: { value: L }, uVMax: { value: V_MD_MAX },
+    uC0: { value: MAU_T0 }, uC1: { value: MAU_T1 } },
+  vertexShader: `varying vec3 vP; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `
+    uniform float uT, uX0, uX1, uVMax; uniform sampler2D uMap; uniform vec3 uC0, uC1; varying vec3 vP;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+    float fbm(vec2 p){ return 0.55*n2(p) + 0.3*n2(p*2.1+3.7) + 0.15*n2(p*4.3+1.3); }
+    void main(){
+      vec4 m = texture2D(uMap, vec2((vP.x - uX0) / (uX1 - uX0), 0.5));
+      float v = (m.g - 0.5) * 2.0 * uVMax;
+      // flow map 2 pha: van troi theo v(x) ma khong bi keo gian theo thoi gian
+      float chuKy = 1.6, t1 = fract(uT / chuKy), t2 = fract(uT / chuKy + 0.5);
+      vec2 p = vec2(vP.x * 2.2, vP.z * 7.0);
+      float a1 = fbm(p - vec2(v * t1 * chuKy * 2.2, 0.0)), a2 = fbm(p + vec2(5.2, 1.3) - vec2(v * t2 * chuKy * 2.2, 0.0));
+      float van = mix(a1, a2, abs(1.0 - 2.0 * t1));
+      float sV = clamp(abs(v) / 0.12, 0.0, 1.0);
+      vec3 c = mix(uC0, uC1, m.r);
+      float vet = smoothstep(0.5, 0.75, van) - smoothstep(0.75, 0.95, van);                // vet dong mong
+      c *= 0.78 + 0.22 * van;
+      c = mix(c, vec3(1.0, 0.93, 0.7), vet * 0.45 * (0.25 + 0.75 * sV));
+      // dau phun len tai khe lam: vung sang, cuon xoay
+      c += m.a * 0.35 * (0.5 + 0.5 * n2(vec2(vP.x * 9.0, vP.z * 9.0 + uT * 2.5)));
+      // soi: dom trang nhay theo E(x)
+      // soi: bot tron no lon roi vo (luoi o 2,2 cm), mat do bot theo E(x)
+      float k = sqrt(m.b) * (0.55 + 0.45 * smoothstep(0.56, 0.4, abs(vP.z)));     // soi manh nhat tren vung 8 chen (z +-0,48)
+      float soi = 0.0;
+      for (int lop = 0; lop < 2; lop++) {
+        float co = lop == 0 ? 26.0 : 60.0;                                           // bot lon ~4 cm + bot nho ~1,7 cm
+        vec2 g = vec2(vP.x, vP.z) * co + float(lop) * 17.3, id = floor(g), f = fract(g);
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+          vec2 o = vec2(float(i), float(j)), ci = id + o;
+          if (h(ci + float(lop) * 5.1) > k) continue;
+          float ph = fract(uT * (1.4 + 2.2 * h(ci + 1.7)) + h(ci + 9.3));
+          float r = 0.18 + 0.4 * ph, d = length(o + vec2(h(ci + 3.1), h(ci + 7.7)) - f);
+          soi = max(soi, (smoothstep(r, r - 0.08, d) - 0.55 * smoothstep(r - 0.12, r - 0.24, d)) * (1.0 - ph * ph));
+        }
+      }
+      float bot = smoothstep(0.45, 0.75, fbm(vec2(vP.x * 14.0, vP.z * 14.0) + vec2(uT * 0.8, -uT * 0.6))) * k;   // lop bot trang lieu tieu
+      c = mix(c, vec3(0.98, 0.95, 0.86), bot * 0.55);
+      c = mix(c, vec3(1.0, 0.98, 0.9), soi * 0.85);
+      gl_FragColor = vec4(c, 0.42 + 0.45 * max(soi, bot * 0.6));
+    }`
+});
+function capNhatMatDau() {
+  const A = 2 * HZ * Math.max(0.01, CH.mucDau), q = KQ.lam ? KQ.lam.map(l => l.q / 3600) : [0, 0, 0, 0];
+  const eMax = Math.max(...E_X, 1e-9);
+  for (let i = 0; i < N_MD; i++) {
+    const x = (i + 0.5) / N_MD * L;
+    let v = 0;
+    if (x > X_LAM[0] && x < X_GOM) { for (let k = 0; k < 3; k++) if (x > X_LAM[k]) v += q[k]; v /= A; }
+    else if (x > X_GOM && x < X_LAM[3]) v = -q[3] / A;
+    let up = 0; for (let k = 0; k < 4; k++) up += Math.exp(-(((x - X_LAM[k]) / 0.18) ** 2)) * Math.min(1, q[k] / 0.02);
+    duLieuMD[i * 4] = Math.round(255 * Math.min(1, Math.max(0, (tDauTai(x) - T_MAU0) / (T_MAU1 - T_MAU0))));
+    duLieuMD[i * 4 + 1] = Math.round(255 * Math.min(1, Math.max(0, v / V_MD_MAX * 0.5 + 0.5)));
+    duLieuMD[i * 4 + 2] = Math.round(255 * Math.min(1, E_X[i] / eMax));
+    duLieuMD[i * 4 + 3] = Math.round(255 * Math.min(1, up));
+  }
+  texMD.needsUpdate = true;
+}
+function tinhEX() {                                                           // E(s) cua chen -> E(x) doc chao (max theo o)
+  E_X.fill(0);
+  for (let i = 0; i <= NS_NGAP; i++) {
+    if (E_S[i] <= 0) continue;
+    const p = diemTrenDuong(DUONG_CHEN, i * DS_NGAP), k = Math.floor(p.x / L * N_MD);
+    if (k >= 0 && k < N_MD) E_X[k] = Math.max(E_X[k], E_S[i]);
+  }
+  for (let r = 0; r < 2; r++) for (let k = 1; k < N_MD - 1; k++) E_X[k] = Math.max(E_X[k], (E_X[k - 1] + E_X[k + 1]) / 2 * 0.9);
+}
+
+// ---- Hat: bot soi (trong chen -> mat dau) ; suong hoi (tren mat dau -> trong chup -> ong khoi) ; giot nuoc (mang xuong ca -> noi xa) ----
+const cvBot = taoCanvas(32, 32, (g) => { g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 3; g.beginPath(); g.arc(16, 16, 11, 0, 7); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fill(); });
+function heHat(n, size, mau, opacity, dTest = true) {
+  const pos = new Float32Array(n * 3).fill(-100), a = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', a);
+  const vl = new THREE.PointsMaterial({ color: mau, size, sizeAttenuation: true, map: new THREE.CanvasTexture(mau === 0xffffff ? cvBot : cvHat), transparent: true, opacity, depthWrite: false, depthTest: dTest });
+  const p = new THREE.Points(g, vl); p.frustumCulled = false; p.userData.boQua = true; p.renderOrder = 12; scene.add(p);
+  return { n, pos, a, p, ke: 0, song: new Int8Array(n), v: new Float32Array(n), s: new Float32Array(n), o: new Int8Array(n), t: new Float32Array(n), x0: new Float32Array(n * 3) };
+}
+const BOT = heHat(9000, 0.045, 0xffffff, 0.85), SUONG = heHat(4000, 0.28, 0xdfe9f3, 0.38), GIOT = heHat(1500, 0.04, 0x3fa9ff, 0.95);
+const dsDuongKhoi = dsOngThoat.map(o => ({ o, dg: taoTuyen([[o.xDuoi, Y_CHUP - 0.05, 0], [o.xDuoi, Y_DUNG1, 0], [o.x, Y_NOI, 0], [o.x, Y_DINH_THOAT + 1.6, 0]]) }));
+function sinh(h) { const i = h.ke; h.ke = (h.ke + 1) % h.n; h.song[i] = 1; h.t[i] = 0; return i; }
+function chet(h, i) { h.song[i] = 0; h.pos[i * 3 + 1] = -100; }
+let tichBot = 0;
+function capNhatSoi(dt) {
+  const yDau = Y_DAY + CH.mucDau;
+  tichBot += 6000 * (SP.bayHoi / 1133) * dt;
+  let n = Math.floor(tichBot); tichBot -= n;
+  const soThu = n * 14;
+  for (let thu = 0; thu < soThu && n > 0; thu++) {
+    const k = (Math.random() * N_HANG) | 0, s = (k * BUOC_THUC + quangXich) % DUONG_CHEN.dai, e = eTai(s);
+    if (e <= 0 || Math.random() > Math.sqrt(e / E_MAX)) continue;
+    const p = diemTrenDuong(DUONG_CHEN, s, 0.006), i = sinh(BOT);
+    BOT.pos[i * 3] = p.x + (Math.random() - 0.5) * 0.09; BOT.pos[i * 3 + 1] = p.y; BOT.pos[i * 3 + 2] = Z_CHEN[(Math.random() * 8) | 0] + (Math.random() - 0.5) * 0.09;
+    BOT.v[i] = 0.08 + Math.random() * 0.12; n--;
+  }
+  for (let i = 0; i < BOT.n; i++) {
+    if (!BOT.song[i]) continue;
+    const i3 = i * 3; BOT.pos[i3 + 1] += BOT.v[i] * dt; BOT.pos[i3] += (Math.random() - 0.5) * 0.02;
+    if (BOT.pos[i3 + 1] >= yDau) {                                                  // vo bot -> hoi bay len
+      if (Math.random() < 0.05) {
+        const j = sinh(SUONG); SUONG.pos[j * 3] = BOT.pos[i3]; SUONG.pos[j * 3 + 1] = yDau + 0.02; SUONG.pos[j * 3 + 2] = BOT.pos[i3 + 2];
+        SUONG.o[j] = BOT.pos[i3] < (CH.xOngThoat[0] + CH.xOngThoat[1]) / 2 ? 0 : 1; SUONG.s[j] = -1;
+      }
+      chet(BOT, i);
+    }
+  }
+  BOT.a.needsUpdate = true;
+  for (let i = 0; i < SUONG.n; i++) {
+    if (!SUONG.song[i]) continue;
+    const i3 = i * 3, dk = dsDuongKhoi[SUONG.o[i]], P = SUONG.pos;
+    SUONG.t[i] += dt;
+    if (SUONG.s[i] < 0) {                                                          // trong chup: bay len + keo ve ong khoi gan nhat
+      P[i3 + 1] = Math.min(Y_CHUP - 0.06, P[i3 + 1] + (0.18 + Math.random() * 0.1) * dt);
+      const dx = dk.o.xDuoi - P[i3]; P[i3] += Math.sign(dx) * Math.min(Math.abs(dx), (0.6 + 0.2 * Math.random()) * dt);
+      P[i3 + 2] += (-P[i3 + 2] * 0.6 + (Math.random() - 0.5) * 0.3) * dt;
+      if (Math.abs(dx) < DAI_XC / 2 && P[i3 + 1] > Y_XC_DAY - 0.02 && Math.random() < 1.2 * dt) {   // cham tam xuong ca -> ngung thanh giot
+        const j = sinh(GIOT), k = (Math.random() * TAM_XC.length) | 0, t = TAM_XC[k], u = Math.random();
+        GIOT.x0[j * 3] = P[i3]; GIOT.x0[j * 3 + 1] = t.y0 + (t.y1 - t.y0) * u; GIOT.x0[j * 3 + 2] = t.z0 + (t.z1 - t.z0) * u;
+        GIOT.o[j] = SUONG.o[i] * 8 + k; GIOT.v[j] = 0.25 + 0.2 * Math.random();
+        chet(SUONG, i); continue;
+      }
+      if (Math.abs(dx) < 0.25 && P[i3 + 1] > Y_CHUP - 0.2) SUONG.s[i] = 0;
+      if (SUONG.t[i] > 90) chet(SUONG, i);
+    } else {                                                                       // theo ong khoi
+      SUONG.s[i] += 1.1 * dt;
+      if (SUONG.s[i] >= dk.dg.dai) { chet(SUONG, i); continue; }
+      diemTheoS(dk.dg, SUONG.s[i], _p);
+      P[i3] = _p[0] + (Math.random() - 0.5) * 0.15; P[i3 + 1] = _p[1]; P[i3 + 2] = _p[2] + (Math.random() - 0.5) * 0.15;
+    }
+  }
+  SUONG.a.needsUpdate = true;
+  for (let i = 0; i < GIOT.n; i++) {                                               // giot: truot xuong mang -> chay doc mang ve dau +x -> ong thoat
+    if (!GIOT.song[i]) continue;
+    const i3 = i * 3, o = dsOngThoat[(GIOT.o[i] / 8) | 0], t = TAM_XC[GIOT.o[i] % 8], P = GIOT.pos; GIOT.t[i] += dt;
+    const u = Math.min(1, GIOT.t[i] / 0.9), xCuoi = o.xDuoi + DAI_XC / 2;
+    if (u < 1) { P[i3] = GIOT.x0[i3]; P[i3 + 1] = GIOT.x0[i3 + 1] + (t.y1 + 0.008 - GIOT.x0[i3 + 1]) * u; P[i3 + 2] = GIOT.x0[i3 + 2] + (t.z1 - GIOT.x0[i3 + 2]) * u; }
+    else if (P[i3] < xCuoi) { P[i3] += GIOT.v[i] * dt; P[i3 + 1] = t.y1 + 0.008; P[i3 + 2] = t.z1 + Math.sign(t.z1) * 0.008; }
+    else { P[i3 + 1] -= 0.4 * dt; if (P[i3 + 1] < Y_XC_DAY - 0.06) chet(GIOT, i); }
+  }
+  GIOT.a.needsUpdate = true;
+}
+hieuChinhK();
+
+/* =====================================================================
+   13. NHAN THUYET MINH
+   ===================================================================== */
+nhan(`CHẢO CHIÊN · <small>miệng ${mm(L)} · đáy ${mm(CH.daiDay)} · rộng ${mm(CH.rongChao)} · cao ${mm(CH.caoChao)} mm</small>`, X_GIUA, Y_CHUP + 0.35, 0);
+nhan('ĐẦU VÀO CHẢO · <small>mũi thuyền · x = 0</small>', 0, Y_MIENG + 0.15, HZ + 0.35);
+nhan(`ĐẦU RA · <small>x = ${so(L, 0)} m → làm nguội</small>`, L, Y_MIENG + 0.15, HZ + 0.35);
+nhan(`Mũi thuyền dốc ${so(GOC_DOC * 180 / Math.PI, 0)}° · <small>${mm(DAI_DOC)} ngang / ${mm(CH.caoChao)} cao</small>`, DAI_DOC * 0.45, Y_DAY + 0.18, HZ + 0.25);
+X_LAM.forEach((x, i) => nhan(`${CH.lam[i].ten} · <small>khe ${CH.lam[i].khe} mm · x = ${so(x, 2)} m</small>`, x, Y_DAY - 0.2, HZ + 0.3));
+nhan(`Bồn cào mì + xích cào · <small>mì vụn / mì cháy → thùng · hộc rộng ${mm(CH.rongBonCao)} (giả định)</small>`, X_BC_TAM, Y_DAY_BC - 0.08, HZ + 0.25);
+nhan('Hút dầu về bơm tại bồn cào · <small>giỏ lưới chắn</small>', X_GOM, Y_DAY + 0.12, Z_GOM - 0.25);
+nhan(`Bơm tuần hoàn ${CH.bom.congSuat} kW · <small>nhãn ${CH.bom.qMin}–${CH.bom.qMax} m³/h</small>`, X_BOM + 0.7, 0.85, Z_BOM - 0.3);
+const nhanBon = {
+  hoi: nhan('', X_MF0 + 0.6, Y_MF + 0.75, Z_MF + 0.1),
+  vao: nhan('', X_DAU_VAO_BON - 0.35, Y_DAU_VAO_BON + 0.2, Z_BOM),
+  ra: nhan('', X_BON + 0.3, Y_BON_DAY - 0.6, Z_BON + 0.2),
+  ngung: nhan('', X_BON - 0.5, Y_NN - 0.18, Z_NN + 0.15),
+  q: nhan('', X_BON, Y_BON_NOC + 0.75, Z_BON)
+};
+nhan(`Tầng lửng · <small>cao ${mm(Y_LUNG)} mm (giả định)</small>`, X_LUNG0 + 0.3, Y_LUNG + 1.25, Z_LUNG1);
+nhan('Header DN200 · <small>dầu nóng cấp vào 8 van</small>', (X_HD0 + X_HD1) / 2, Y_HEADER + 0.2, Z_VAN);
+for (const o of dsOngThoat) nhan(`Ống thoát Ø${mm(CH.dkOngThoat)} · <small>${o.ten} · van bướm, không quạt</small>`, o.x, Y_DINH_THOAT + 0.6, 0);
+const dsNhanOngKhoi = dsOngThoat.flatMap(o => [
+  nhan('Máng xương cá · <small>3 tầng tấm nghiêng + gờ mảng hứng nước ngưng, trong chụp dưới phễu (kích thước ước lượng)</small>', o.xDuoi + 0.6, Y_XC_DAY - 0.06, ZC + 0.25),
+  nhan('Nồi xả · <small>đáy côn + van xả</small>', o.x, o.yDayNoi - 0.15, R_THOAT + 0.25),
+  nhan('Phễu chuyển chữ nhật → tròn', o.xDuoi, Y_CHUP + 0.2, ZC + 0.3)
+]);
+nhan('Chụp hút · <small>kích thước giả định</small>', X_GIUA - 3, Y_CHUP + 0.12, ZC);
+const nhanMucDau = nhan('', X_GIUA + 2.2, Y_DAY + 0.1, HZ - 0.1);
+const dsNhanGan = [
+  nhan('Bồn lọc · <small>lưới chắn cặn trước bơm</small>', X_LOC, 0.72, Z_BOM),
+  nhan('Van chặn + khớp giãn nở DN200', X_BOM, 1.35, Z_BOM + 0.25),
+  nhan(`Hơi ${CH.apHoiTong} barg · <small>từ lò hơi</small>`, X_MF0, Y_LUNG + 3.7, Z_MF),
+  nhan('Van điều khiển nhiệt · <small>khí nén, theo nhiệt độ dầu</small>', X_MF0 + 1.2, Y_MF + 0.5, Z_MF + 0.25),
+  nhan('Lọc Y', X_MF0 + 0.66, Y_MF - 0.2, Z_MF + 0.15),
+  nhan('Nhánh tắt (bypass) · van cầu', X_MF0 + 0.95, Y_MF + 0.75, Z_MF + 0.1),
+  nhan('Bẫy hơi phao', X_BON - 0.5, Y_NN + 0.2, Z_NN + 0.15),
+  nhan('Van an toàn', X_BON + R_BON * 0.55, Y_BON_NOC + 0.6, Z_BON + R_BON * 0.55),
+  nhan(`Bộ xoắn ốc · <small>2 tấm cuộn ~${so(XO.soVong, 0)} vòng · kênh hơi ${mm(BTD.kheHoi)} (dọc trục) · kênh dầu ${mm(BTD.kheDau)} (xoắn vào tâm)</small>`, X_BON, (Y_XOAN_DUOI + Y_XOAN_TREN) / 2, Z_BON + R_BON + 0.1),
+  nhan('Buồng phân phối hơi (nắp)', X_BON - 0.45, Y_GOP_HOI + 0.08, Z_BON + 0.5),
+  nhan('Buồng nước ngưng (đáy)', X_BON - 0.45, Y_GOP_NGUNG - 0.04, Z_BON + 0.5),
+  nhan('Lõi giữa · dầu nóng ra', X_BON, Y_XOAN_DUOI - 0.05, Z_BON - 0.3),
+  nhan(`Bầu lam · <small>${CH.soOngVaoLam} ống vào / lam (giả định ${mm(BL.rong)} × ${mm(BL.cao)})</small>`, X_LAM[1], Y_DAY - 0.17, -0.2),
+  nhan('Ống chia DN65 → 2 × DN50 → 4 × DN40 <small>(cỡ ống giả định)</small>', X_LAM[1] - 0.55, Y_ONG_CHIA - 0.07, 0.35),
+  nhan('Mặt bích + van tay', X_BOM, 0.82, Z_BOM + 0.3)
+];
+
+/* =====================================================================
+   14. ZOOM KIEU CAD + MAT CAT KIEU SOLIDWORKS (giong khu Hap)
+   ===================================================================== */
+const _rc = new THREE.Raycaster();
+function biCat(x, y, z) {
+  if (!TT.catTruc) return false;
+  return DS_MP.some(mp => mp.normal.x * x + mp.normal.y * y + mp.normal.z * z + mp.constant < 0);
+}
+function vatDuoiChuot(cx, cy) {
+  const r = renderer.domElement.getBoundingClientRect();
+  _rc.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+  const hienThat = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  const ds = _rc.intersectObjects(scene.children, true);
+  return ds.find(h => {
+    const o = h.object;
+    if (!o.isMesh || o.userData.boQua || !hienThat(o)) return false;
+    const vl = Array.isArray(o.material) ? o.material[h.face ? h.face.materialIndex : 0] : o.material;
+    if (!vl || vl.visible === false || (vl.transparent && vl.opacity < 0.6)) return false;
+    if (biCat(h.point.x, h.point.y, h.point.z)) return false;
+    return true;
+  }) || null;
+}
+const zoomDich = { cam: null, tgt: null };
+let boNhoZoom = { t: 0, x: -99, y: -99, P: null };
+function diemZoom(cx, cy) {
+  const now = performance.now();
+  if (now - boNhoZoom.t < 300 && Math.hypot(cx - boNhoZoom.x, cy - boNhoZoom.y) < 4) { boNhoZoom.t = now; return boNhoZoom.P.clone(); }
+  let P;
+  const hit = vatDuoiChuot(cx, cy);
+  if (hit) P = hit.point.clone();
+  else {
+    const n = camera.getWorldDirection(new THREE.Vector3());
+    const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, controls.target);
+    P = _rc.ray.intersectPlane(pl, new THREE.Vector3()) || controls.target.clone();
+  }
+  boNhoZoom = { t: now, x: cx, y: cy, P: P.clone() };
+  return P;
+}
+function zoomVe(P, heSo) {
+  const cam0 = zoomDich.cam || camera.position.clone(), tgt0 = zoomDich.tgt || controls.target.clone();
+  const kc = cam0.distanceTo(P);
+  heSo = Math.max(heSo, 0.04 / Math.max(kc, 1e-3));
+  if (kc * heSo > 70) heSo = 70 / kc;
+  zoomDich.cam = P.clone().add(cam0.clone().sub(P).multiplyScalar(heSo));
+  zoomDich.tgt = P.clone().add(tgt0.clone().sub(P).multiplyScalar(heSo));
+}
+function capNhatZoom(dt) {
+  if (!zoomDich.cam) return;
+  const k = 1 - Math.exp(-14 * dt);
+  camera.position.lerp(zoomDich.cam, k); controls.target.lerp(zoomDich.tgt, k);
+  if (camera.position.distanceToSquared(zoomDich.cam) < 1e-8) { camera.position.copy(zoomDich.cam); controls.target.copy(zoomDich.tgt); zoomDich.cam = null; }
+}
+controls.addEventListener('start', () => { zoomDich.cam = null; });
+vungVe.addEventListener('wheel', (e) => {
+  if (e.target !== renderer.domElement) return;
+  e.preventDefault(); e.stopPropagation();
+  tween = null;
+  let d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1);
+  d = Math.max(-250, Math.min(250, d));
+  zoomVe(diemZoom(e.clientX, e.clientY), Math.exp(d * 0.0012 * TT.nhayZoom));
+}, { capture: true, passive: false });
+let keoGiua = null;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.button !== 1) return;
+  e.preventDefault(); tween = null;
+  keoGiua = { y: e.clientY, P: diemZoom(e.clientX, e.clientY) };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!keoGiua) return;
+  const dy = e.clientY - keoGiua.y; keoGiua.y = e.clientY;
+  zoomVe(keoGiua.P, Math.exp(dy * 0.005 * TT.nhayZoom));
+});
+window.addEventListener('pointerup', (e) => { if (e.button === 1) keoGiua = null; });
+renderer.domElement.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+
+// ---------- Mat cat ----------
+const TRUC = {
+  x: { min: -1.0, max: L + 1.0, n: [1, 0, 0] },
+  y: { min: 0.05, max: 7.5, n: [0, -1, 0] },
+  z: { min: -3.2, max: 1.5, n: [0, 0, -1] }
+};
+const vlKhungMp = new THREE.MeshBasicMaterial({ color: 0xF37021, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false });
+const khungMp = new THREE.Group(); khungMp.userData.boQua = true;
+{
+  const mp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), vlKhungMp); mp.userData.boQua = true; mp.renderOrder = 12;
+  const vien = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), new THREE.LineBasicMaterial({ color: 0xF37021 }));
+  khungMp.add(mp, vien); scene.add(khungMp);
+}
+let matCatNap = null;
+const vlToCat = (() => {
+  const t = taoTex(cvCach, 1, 1); t.repeat.set(1600, 1600);
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, side: THREE.DoubleSide,
+    stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc,
+    stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp });
+})();
+function khoiTaoMatCat() {
+  // Ghi stencil cho cac khoi ton kin: mat sau +1, mat truoc -1 -> phan bi cat co stencil != 0
+  const vlSau = new THREE.MeshBasicMaterial({ side: THREE.BackSide, colorWrite: false, depthWrite: false, depthTest: false,
+    clippingPlanes: DS_MP_STENCIL, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc,
+    stencilFail: THREE.IncrementWrapStencilOp, stencilZFail: THREE.IncrementWrapStencilOp, stencilZPass: THREE.IncrementWrapStencilOp });
+  const vlTruoc = vlSau.clone(); vlTruoc.side = THREE.FrontSide;
+  vlTruoc.clippingPlanes = DS_MP_STENCIL;
+  vlTruoc.stencilFail = vlTruoc.stencilZFail = vlTruoc.stencilZPass = THREE.DecrementWrapStencilOp;
+  for (const m of dsKhoiCat) for (const vl of [vlSau, vlTruoc]) {
+    const g = new THREE.Mesh(m.geometry, vl); g.renderOrder = 1; g.userData.boQua = true; g.userData.ghiStencil = true; m.add(g);
+  }
+  matCatNap = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), vlToCat);
+  matCatNap.renderOrder = 2; matCatNap.userData.boQua = true;
+  matCatNap.onAfterRender = (r) => r.clearStencil();
+  scene.add(matCatNap);
+  const khongCat = new Set([vlSan, vlVachSan, vlKhungMp, vlToCat]);
+  scene.traverse(o => {
+    if (o.userData.ghiStencil) return;
+    for (const vl of (Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []))) {
+      if (khongCat.has(vl) || vl.isShaderMaterial) continue;
+      vl.clippingPlanes = DS_MP; vl.clipShadows = true;
+    }
+  });
+}
+function datCat(truc, viTri) {
+  TT.catTruc = truc || '';
+  if (truc && viTri !== undefined) TT.catViTri[truc] = viTri;
+  document.querySelectorAll('.luoiCat button').forEach(b => b.classList.toggle('chon', b.dataset.truc === TT.catTruc));
+  const s = $('sViTriCat');
+  if (TT.catTruc) { const t = TRUC[TT.catTruc]; s.disabled = false; s.min = t.min; s.max = t.max; s.value = TT.catViTri[TT.catTruc]; }
+  else s.disabled = true;
+  capNhatMatPhang();
+}
+function capNhatMatPhang() {
+  const truc = TT.catTruc, coCat = !!truc;
+  if (!coCat) { matPhangCat.normal.set(1, 0, 0); matPhangCat.constant = 1e4; }
+  else {
+    const t = TRUC[truc], a = TT.catViTri[truc], dao = TT.catDao ? -1 : 1;
+    matPhangCat.normal.set(t.n[0] * dao, t.n[1] * dao, t.n[2] * dao);
+    const P = new THREE.Vector3(truc === 'x' ? a : 0, truc === 'y' ? a : 0, truc === 'z' ? a : 0);
+    matPhangCat.constant = -matPhangCat.normal.dot(P);
+  }
+  if (truc === 'x' && TT.latMong) {
+    matPhangLat.normal.copy(matPhangCat.normal).negate();
+    matPhangLat.constant = -matPhangCat.constant + TT.dayLat;
+  } else { matPhangLat.normal.set(-1, 0, 0); matPhangLat.constant = 1e4; }
+  const a = coCat ? TT.catViTri[truc] : 0;
+  const tam = { x: [a, 1.4, -0.9], y: [X_GIUA, a, -0.8], z: [X_GIUA, 1.4, a] }[truc || 'x'];
+  const quay = { x: [0, Math.PI / 2, 0], y: [-Math.PI / 2, 0, 0], z: [0, 0, 0] }[truc || 'x'];
+  const co = { x: [5.2, 2.8], y: [L + 3, 5.5], z: [L + 3, 2.8] }[truc || 'x'];
+  khungMp.position.set(...tam); khungMp.rotation.set(...quay); khungMp.scale.set(co[0], co[1], 1);
+  khungMp.visible = coCat && $('cHienMp').checked;
+  if (matCatNap) {
+    matCatNap.position.set(...tam); matCatNap.rotation.set(...quay);
+    matCatNap.visible = coCat && $('cToCat').checked;
+    for (const m of dsKhoiCat) for (const c of m.children) if (c.userData.ghiStencil) c.visible = matCatNap.visible;
+  }
+  $('vViTriCat').textContent = coCat ? `${truc.toUpperCase()} = ${so(TT.catViTri[truc], 3)} m` : 'tắt';
+  if (window.veONhapCat) window.veONhapCat();
+  for (const o of dsNhanCat) { o.visible = truc === 'x'; o.position.x = TT.catViTri.x + (TT.catDao ? 0.005 : -0.005); }
+}
+function capNhatNhanTheoMatCat() {
+  for (const o of dsNhan) {
+    const an = !dsNhanCat.includes(o) && biCat(o.position.x, o.position.y, o.position.z);
+    o.element.style.opacity = an ? '0' : '';
+  }
+}
+function nhinVuongGoc() {
+  if (!TT.catTruc) return;
+  const truc = TT.catTruc, a = TT.catViTri[truc], n = matPhangCat.normal;
+  const xt = Math.min(L, Math.max(0, controls.target.x));
+  const tam = { x: [a, 1.0, -0.4], y: [xt, a, -0.6], z: [xt, 1.0, a] }[truc];
+  const d = { x: 3.6, y: 4.5, z: 4.0 }[truc];
+  const P = new THREE.Vector3(...tam), C = P.clone().addScaledVector(n, -d);
+  if (truc === 'y') C.z += 0.05;
+  zoomDich.cam = null;
+  bayToi(C.toArray(), P.toArray(), 0.9);
+}
+
+/* =====================================================================
+   15. CAMERA
+   ===================================================================== */
+const X_CAT_MAU = X_LAM[1] - 0.03;          // mat cat mau: lat 6 cm chua khe lam 2 + bau lam
+const dsNhanCat = [
+  [`Mặt cắt tại lam 2 · rộng trong ${mm(CH.rongChao)} · cao ${mm(CH.caoChao)} mm`, 0, Y_CHUP + 0.15, 'nhanKichThuoc'],
+  [`Mức dầu ${mm(CH.mucDau)} mm (vừa lút chén – giả định)`, HZ + 0.5, Y_DAY + CH.mucDau],
+  [`Khe lam 2: ${CH.lam[1].khe} mm → bầu lam`, HZ + 0.5, Y_DAY - 0.03],
+  ['Đáy chén cách đáy chảo 35 mm · chén cao 27 mm · tấm nắp trên miệng chén', -HZ - 0.4, Y_DAY + 0.05],
+  ['Van trái (phía sau) → nửa sau khe · van phải → nửa trước', Z_VAN - 0.2, Y_HEADER + 0.25],
+  [`Cao độ đáy chảo ${mm(Y_DAY)} mm (giả định)`, 0, Y_DAM - 0.25]
+].map(([t, z, y, lop]) => { const o = nhan(t, 0, y, z, lop || 'nhan'); o.userData.z = z; o.visible = false; return o; });
+const CAM = {
+  tongQuan: { pos: [-6.5, 6.5, 11.5], tgt: [X_GIUA + 0.8, 0.9, -0.7] },
+  canhCat:  { pos: [X_GIUA + 0.5, 1.8, 28.0], tgt: [X_GIUA + 0.5, 1.4, 0], catDoc: true },
+  phieu:    { pos: [-1.2, 2.3, 2.9], tgt: [-3.3, 1.2, 0] },
+  ongKhoi:  { pos: [CH.xOngThoat[0] + 4.2, 4.6, 5.6], tgt: [CH.xOngThoat[0] - 0.45, 3.7, 0] },
+  xuongCa:  { pos: [CH.xOngThoat[0] + 2.6, 1.75, 2.3], tgt: [CH.xOngThoat[0] + 0.3, 1.6, 0], catDoc: true },
+  xichNap:  { pos: [2.4, 1.6, 2.0], tgt: [0.7, 1.05, 0], catDoc: true },
+  lam:      { pos: [X_LAM[1] - 1.9, 0.35, 2.1], tgt: [X_LAM[1] - 0.35, 0.82, -0.2], catDoc: true },
+  bonCao:   { pos: [X_BC_TAM - 2.0, 2.1, -2.6], tgt: [X_BC_TAM, 0.85, -0.9] },
+  gomDau:   { pos: [X_GOM - 1.8, 2.0, -5.2], tgt: [X_GOM + 0.9, 0.5, -1.5] },
+  bonTDN:   { pos: [X_BON - 2.4, Y_LUNG + 3.6, Z_BON - 3.3], tgt: [X_BON - 0.3, Y_LUNG + 1.1, Z_BON + 0.3] },
+  dauRa:    { pos: [L + 4.2, 2.1, 3.2], tgt: [L + 1.8, 1.0, 0], catDoc: true },
+  matCat:   { pos: [X_CAT_MAU - 3.0, 1.12, -0.1], tgt: [X_CAT_MAU, 1.0, -0.1], matCat: X_CAT_MAU }
+};
+let tween = null;
+function bayToi(pos, tgt, d = 1.2) { tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...pos), t1: new THREE.Vector3(...tgt), t: 0, d }; }
+function datCamera(ten) {
+  if (THEO.bat) tatTheoDoi();
+  TT.camHienTai = ten;
+  document.querySelectorAll('.luoiCam button').forEach(b => b.classList.toggle('chon', b.dataset.cam === ten));
+  const c = CAM[ten];
+  TT.catDao = false; $('cDaoCat').checked = false;
+  TT.latMong = c.matCat !== undefined; $('cLatMong').checked = TT.latMong;
+  TT.doTrong = c.matCat !== undefined ? 0.85 : CH.macDinh.doTrong; apDungDoTrong(TT.doTrong); lamMoiUI.forEach(f => f());
+  $('cCatDoc').checked = !!c.catDoc; datCatDoc(!!c.catDoc);
+  if (c.matCat !== undefined) datCat('x', c.matCat); else datCat('');
+  bayToi(c.pos, c.tgt);
+}
+function capNhatCamera(dt) {
+  capNhatZoom(dt);
+  if (tween) {
+    tween.t += dt / tween.d;
+    const k = tween.t >= 1 ? 1 : 1 - Math.pow(1 - tween.t, 3);
+    camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k);
+    if (tween.t >= 1) tween = null;
+  }
+  controls.update();
+}
+renderer.domElement.addEventListener('dblclick', (e) => {
+  if (TT.chonDiem) return;
+  const hit = vatDuoiChuot(e.clientX, e.clientY);
+  if (!hit) return;
+  zoomDich.cam = null;
+  const huong = camera.position.clone().sub(controls.target).normalize();
+  const kc = Math.min(camera.position.distanceTo(controls.target), 1.5);
+  bayToi(hit.point.clone().addScaledVector(huong, kc).toArray(), hit.point.toArray(), 0.8);
+});
+function zoomNut(heSo) { tween = null; zoomVe(controls.target.clone(), heSo); }
+document.getElementById('zIn').addEventListener('click', () => zoomNut(0.75));
+document.getElementById('zOut').addEventListener('click', () => zoomNut(1.33));
+document.getElementById('zHome').addEventListener('click', () => datCamera('tongQuan'));
+
+/* =====================================================================
+   16. GIAO DIEN + HUD
+   ===================================================================== */
+const TT = {
+  luuLuong: CH.bom.qMacDinh, doTrong: CH.macDinh.doTrong, tua: 1, hangPhut: CH.hangPhut, hienSoi: true, hoi: (CH.luuLuongHoi[0] + CH.luuLuongHoi[1]) / 2, tDauRa: CH.tDauRaBon, tgXit: 0, hienHat: true, hienNhan: true, dungLai: false,
+  catTruc: '', catViTri: { x: X_CAT_MAU, y: Y_DAY + 0.03, z: -0.3 }, catDao: false, latMong: false, dayLat: 0.06, chonDiem: false, nhayZoom: 1,
+  camHienTai: 'tongQuan'
+};
+const MAC_DINH_VAN = CH.lam.map(l => [...l.van]), MAC_DINH_MUC = CH.mucDau;
+const $ = id => document.getElementById(id);
+function taoONhap(s) {
+  const o = document.createElement('input'); o.type = 'number'; o.className = 'oNhap'; o.step = 'any';
+  const hang = document.createElement('div'); hang.className = 'hangTruot';
+  s.parentNode.insertBefore(hang, s); hang.append(s, o);
+  o.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') o.blur(); });
+  return o;
+}
+function ganThanhTruot(id, idGiaTri, layGiaTri, datGiaTri, dinhDang, heSo = 1, soLe = 2) {
+  const s = $(id), o = taoONhap(s);
+  o.min = Number(s.min) * heSo; o.max = Number(s.max) * heSo; o.title = `Nhập số (${o.min} – ${o.max})`;
+  const ve = () => {
+    const v = layGiaTri(); $(idGiaTri).textContent = dinhDang(v);
+    if (document.activeElement !== o) o.value = +(v * heSo).toFixed(soLe);
+  };
+  s.value = layGiaTri();
+  s.addEventListener('input', () => { datGiaTri(Number(s.value)); ve(); });
+  o.addEventListener('change', () => {
+    const v = Number(o.value);
+    if (o.value.trim() !== '' && isFinite(v)) {
+      const g = Math.min(Number(s.max), Math.max(Number(s.min), v / heSo));
+      datGiaTri(g); s.value = g;
+    }
+    o.value = ''; ve();
+  });
+  ve(); return () => { s.value = layGiaTri(); ve(); };
+}
+$('luoiVan').innerHTML = CH.lam.map((l, i) => [0, 1].map(b =>
+  `<div class="nhom"><label>${b ? 'Phải' : 'Trái'} ${l.tenHmi} · ${l.ten} <b id="vVan${i}${b}"></b></label>
+   <input type="range" id="sVan${i}${b}" min="0" max="100" step="1"></div>`).join('')).join('');
+const lamMoiUI = [
+  ...CH.lam.flatMap((l, i) => [0, 1].map(b => ganThanhTruot(`sVan${i}${b}`, `vVan${i}${b}`, () => l.van[b], v => { l.van[b] = v; capNhatNhanVan(); capNhatHud(); }, v => `${so(v, 0)} %`))),
+  ganThanhTruot('sMucDau', 'vMucDau', () => CH.mucDau * 1000, v => { CH.mucDau = v / 1000; xayDau(); capNhatNgap(); tinhBuoc3(); capNhatHud(); veBang3(); }, v => `${so(v, 0)} mm`, 1, 0),
+  ganThanhTruot('sTua', 'vTua', () => TT.tua, v => { TT.tua = v; }, v => `${so(v, 1)}×`, 1, 1),
+  ganThanhTruot('sHoi', 'vHoi', () => TT.hoi, v => { TT.hoi = v; tinhBuoc3(); capNhatHud(); veBang3(); }, v => `${so(v, 0)} kg/h`, 1, 0),
+  ganThanhTruot('sTDauRa', 'vTDauRa', () => TT.tDauRa, v => { TT.tDauRa = v; tinhBuoc3(); capNhatHud(); veBang3(); }, v => `${so(v, 1)} °C`, 1, 1),
+  ganThanhTruot('sLuuLuong', 'vLuuLuong', () => TT.luuLuong, v => { TT.luuLuong = v; capNhatNhanVan(); capNhatHud(); }, v => `${so(v, 0)} m³/h`, 1, 0),
+  ganThanhTruot('sTrong', 'vTrong', () => TT.doTrong, v => { TT.doTrong = v; apDungDoTrong(v); }, v => `${so(v * 100, 0)} %`, 100, 0)
+];
+function luuLuongVan(v) { return TT.luuLuong * CH.lam[v.lam].van[v.ben] / Math.max(1e-6, tongMoVan()); }
+function capNhatNhanVan() {
+  dsVan.forEach((v, k) => {
+    const l = CH.lam[v.lam];
+    dsNhanVan[k].element.innerHTML = `Van ${v.ben ? 'phải' : 'trái'} ${l.tenHmi} · <b>${so(l.van[v.ben], 0)} %</b> · <small>${so(luuLuongVan(v), 0)} m³/h</small>`;
+  });
+  for (const n of dsNhanHmi) { const l = CH.lam[n.lam]; n.o.element.textContent = `SP ${so(l.sp, 0)} · PV ${so(l.pv[n.ben], 2)} °C`; }
+}
+function datNhan(b) { TT.hienNhan = b; nhanRenderer.domElement.style.display = b ? '' : 'none'; $('cNhan').checked = b; }
+$('cNhan').addEventListener('change', e => datNhan(e.target.checked));
+$('cChup').addEventListener('change', e => { nhomChup.visible = e.target.checked; });
+$('cDau').addEventListener('change', e => { nhomDau.visible = e.target.checked; });
+$('cHat').addEventListener('change', e => { TT.hienHat = e.target.checked; diemHat.visible = TT.hienHat; diemHatHoi.visible = TT.hienHat; nhomDongOng.visible = TT.hienHat; });
+$('cSoi').addEventListener('change', e => { TT.hienSoi = e.target.checked; for (const h of [BOT, SUONG, GIOT]) { h.p.visible = TT.hienSoi; } });
+$('cXich').addEventListener('change', e => { for (const m of [chen, thanhHang, miKhoi, tamNap]) m.visible = e.target.checked; });
+$('btnMucKhop').addEventListener('click', () => { tinhKetQua(); if (KQ.hKhop > 0) { CH.mucDau = Math.min(KQ.hKhop, 0.2); xayDau(); capNhatNgap(); tinhBuoc3(); lamMoiUI.forEach(f => f()); capNhatHud(); veBang3(); } });
+// ---------- Bang duong cong chien (buoc 3) ----------
+function datTocDo(h) { TT.hangPhut = h; V_XICH = h * CH.buocHang; NANG_SUAT = h * CH.soChen * 60; tinhBuoc3(); capNhatHud(); veBang3(); }
+$('btnBang3').addEventListener('click', () => { $('bangSoLieu').classList.toggle('an'); veBang3(); });
+$('btnDongBang').addEventListener('click', () => $('bangSoLieu').classList.add('an'));
+for (const [id, lay, dat, min, max] of [
+  ['nHangPhut', () => TT.hangPhut, v => datTocDo(v), 40, 80],
+  ['nTMiVao', () => SPM.tMiVao, v => { SPM.tMiVao = v; tinhBuoc3(); capNhatHud(); veBang3(); }, 30, 80],
+  ['nAmVao', () => SPM.amVao * 100, v => { SPM.amVao = v / 100; tinhBuoc3(); capNhatHud(); veBang3(); }, 35, 55]]) {
+  const o = $(id); o.value = lay();
+  o.addEventListener('keydown', e => e.stopPropagation());
+  o.addEventListener('change', () => { const v = Math.min(max, Math.max(min, Number(o.value) || lay())); o.value = v; dat(v); });
+}
+$('bangVung').addEventListener('change', e => {
+  const i = Number(e.target.dataset.i); if (!(i >= 0)) return;
+  const v = Number(e.target.value); if (v > 100 && v < 200) TT3.tDau[i] = v; else e.target.value = TT3.tDau[i];
+  tinhBuoc3(); capNhatHud(); veBang3();
+});
+$('bangVung').addEventListener('keydown', e => e.stopPropagation());
+function veBang3() {
+  if ($('bangSoLieu').classList.contains('an')) return;
+  // --- Do thi doc chao: am (xanh), dau (cam), nhiet do dau (do), toc do bay hoi (cot xam) ---
+  const cv = $('cvDoThi'), g = cv.getContext('2d'), W = cv.width, H = cv.height, l = 46, r = 46, t = 14, b = 26, w = W - l - r, h = H - t - b;
+  g.clearRect(0, 0, W, H); g.font = '11px Segoe UI, Arial'; g.lineWidth = 1;
+  const X = x => l + (x + 0.5) / (L + 1) * w;
+  g.strokeStyle = 'rgba(169,184,203,.25)'; g.fillStyle = '#a9b8cb';
+  for (let x = 0; x <= L; x += 1) { g.beginPath(); g.moveTo(X(x), t); g.lineTo(X(x), t + h); g.stroke(); if (x % 2 === 0) g.fillText(`${x}`, X(x) - 4, H - 10); }
+  g.fillText('x (m)', W - r + 6, H - 10);
+  for (let k = 0; k <= 4; k++) { const y = t + h * k / 4; g.beginPath(); g.moveTo(l, y); g.lineTo(l + w, y); g.stroke(); g.fillStyle = '#7fc4ff'; g.fillText(`${45 - k * 11.25 | 0}%`, 6, y + 4); g.fillStyle = '#ff7b6b'; g.fillText(`${180 - k * 20}°`, W - r + 6, y + 4); }
+  g.setLineDash([4, 4]); g.strokeStyle = '#F37021';
+  X_LAM.forEach((x, i) => { g.beginPath(); g.moveTo(X(x), t); g.lineTo(X(x), t + h); g.stroke(); g.fillStyle = '#F37021'; g.fillText(`Lam ${i + 1}`, X(x) + 3, t + 10); });
+  g.setLineDash([]);
+  // cot bay hoi
+  const mau = [];
+  for (let i = 0; i <= NS_NGAP; i += 4) { const s = i * DS_NGAP; if (s <= S_PHEU || s >= S_DO) continue; const p = diemTrenDuong(DUONG_CHEN, s); if (p.x < 0 || p.x > L) continue; mau.push([p.x, s, i]); }
+  g.fillStyle = 'rgba(200,210,220,.35)';
+  for (const [x, s, i] of mau) { const e = E_S[i] / E_MAX; if (e > 0) g.fillRect(X(x) - 1, t + h * (1 - e * 0.9), 2.2, h * e * 0.9); }
+  const yAm = v => t + h * (1 - v / 45), yT = v => t + h * (180 - v) / 80;
+  const ve = (mauNet, f) => { g.strokeStyle = mauNet; g.lineWidth = 2; g.beginPath(); let d = 0; for (const [x, s, i] of mau) { const y = f(x, i); d++ ? g.lineTo(X(x), y) : g.moveTo(X(x), y); } g.stroke(); g.lineWidth = 1; };
+  const S = SP.S, heSo = SP.F / Math.max(1e-6, SP.W0 - SP.W);
+  ve('#ff6b5b', x => yT(tDauTai(x)));
+  ve('#4fb3ff', (x, i) => { const Wg = X_S[i] * S, F = heSo * (SP.W0 - Wg); return yAm(Wg / (S + Wg + F) * 100); });
+  ve('#ffb347', (x, i) => { const Wg = X_S[i] * S, F = heSo * (SP.W0 - Wg); return yAm(F / (S + Wg + F) * 100); });
+  g.fillStyle = '#4fb3ff'; g.fillText('Ẩm (%)', l + 6, t + h + 18 - 4);
+  g.fillStyle = '#ffb347'; g.fillText('Dầu (%)', l + 70, t + h + 18 - 4);
+  g.fillStyle = '#ff6b5b'; g.fillText('T dầu (°C, phải)', l + 140, t + h + 18 - 4);
+  g.fillStyle = '#c8d2dc'; g.fillText('▮ Tốc độ bay hơi (tương đối)', l + 260, t + h + 18 - 4);
+  // --- Bang theo vung lam ---
+  const ten = ['Lam 1', 'Lam 2', 'Lam 3', 'Lam 4'], lop = { 'sôi mạnh': 'soiManh', 'sôi vừa': 'soiVua', 'sôi nhẹ': 'soiNhe', 'lăn tăn': 'soiLanTan' };
+  let htm = '<tr><th class="trai">Vùng (x, m)</th><th>T dầu °C (sửa)</th><th>T TB vùng</th><th>Ngập (s)</th><th>Bay hơi g/vắt</th><th>Bay hơi kg/h</th><th>Nhiệt bay hơi kW</th><th>% tổng</th><th>Mô hình</th><th>Lucas quan sát</th></tr>';
+  const qs = ['sôi nhẹ', 'sôi mạnh', 'sôi mạnh', 'lăn tăn'];
+  SP.vung.forEach((v, i) => {
+    htm += `<tr><td class="trai">${ten[i]} · ${so(VUNG[i], 1)}–${so(VUNG[i + 1], 1)}</td><td><input type="number" data-i="${i}" step="0.5" value="${+TT3.tDau[i].toFixed(1)}"></td><td>${so(v.tTB, 1)}</td><td>${so(v.t, 0)}</td><td>${so(v.g, 1)}</td><td>${so(v.kgh, 0)}</td><td>${so(v.kW, 0)}</td><td>${so(v.kgh / SP.bayHoi * 100, 0)}</td><td class="${lop[v.soi]}">${v.soi}</td><td class="${lop[qs[i]]}">${qs[i]}</td></tr>`;
+  });
+  htm += `<tr class="tong"><td class="trai">Tổng · ${SP.N.toLocaleString('vi-VN')} vắt/h</td><td></td><td>${so(SP.tTB, 1)}</td><td>${so(SP.tNgap, 0)}</td><td>${so((SP.W0 - SP.W), 1)}</td><td>${so(SP.bayHoi, 0)}</td><td>${so(SP.qBayHoi, 0)}</td><td>100</td><td colspan="2"></td></tr>`;
+  htm += `<tr><td class="trai" colspan="10">Vắt ra: <b>${so(SP.m, 1)} g</b> · ẩm <b>${so(SP.am * 100, 2)} %</b> · dầu <b>${so(SP.dau * 100, 1)} %</b> &nbsp;|&nbsp; Nhiệt: bay hơi ${so(SP.qBayHoi, 0)} + gia nhiệt mì ${so(SP.qKho, 0)} + dầu bổ sung ${so(SP.qBoSung, 0)} = <b>${so(SP.qSanPham, 0)} kW</b>; hơi cấp ${so(SP.qHoi, 0)} kW → tổn thất (vỏ, ống, chụp hút, khói) <b>${so(SP.tonThat, 0)} kW (${so(SP.tonThat / SP.qHoi * 100, 0)} %)</b> &nbsp;|&nbsp; Dầu theo sp ${so(SP.dauTheo, 0)} kg/h → thay mới dầu sau ${so(SP.turnover, 1)} h</td></tr>`;
+  $('bangVung').innerHTML = htm;
+  $('nHangPhut').value = TT.hangPhut; $('nTMiVao').value = SPM.tMiVao; $('nAmVao').value = SPM.amVao * 100;
+  $('txtCongThuc').innerHTML = `dX/dt = −K·(T<sub>dầu</sub> − ${SPM.tSoi})·min(1, X/X<sub>c</sub>), X<sub>c</sub> = ${SPM.Xc}, K = ${K_CHIEN.toExponential(2)} (hiệu chỉnh để ẩm ra ${so(SPM.amRa * 100, 1)} % ở điều kiện HMI) · dầu ngấm tỷ lệ nước bay hơi`;
+}
+function datCatDoc(b) { TT.catDoc = b; nhomMatTruoc.visible = !b; nhomChupTruoc.visible = !b; }
+$('cCatDoc').addEventListener('change', e => datCatDoc(e.target.checked));
+document.querySelectorAll('.luoiCam button').forEach(b => b.addEventListener('click', () => datCamera(b.dataset.cam)));
+function datDung(b) { TT.dungLai = b; $('btnDung').textContent = b ? '▶ Chạy tiếp' : '⏸ Tạm dừng'; }
+$('btnDung').addEventListener('click', () => datDung(!TT.dungLai));
+function reset() {
+  TT3.tDau = CH.lam.map(l => (l.pv[0] + l.pv[1]) / 2); SPM.tMiVao = 55; SPM.amVao = 0.45; TT.hangPhut = CH.hangPhut; V_XICH = CH.hangPhut * CH.buocHang; NANG_SUAT = CH.hangPhut * CH.soChen * 60;
+  TT.luuLuong = CH.bom.qMacDinh; TT.doTrong = CH.macDinh.doTrong; TT.tua = 1; TT.hoi = (CH.luuLuongHoi[0] + CH.luuLuongHoi[1]) / 2; TT.tDauRa = CH.tDauRaBon; CH.mucDau = MAC_DINH_MUC; capNhatNgap();
+  CH.lam.forEach((l, i) => { l.van = [...MAC_DINH_VAN[i]]; });
+  xayDau(); apDungDoTrong(TT.doTrong); lamMoiUI.forEach(f => f()); capNhatNhanVan();
+  TT.catDao = false; $('cDaoCat').checked = false; TT.latMong = false; $('cLatMong').checked = false; datCat('');
+  $('cCatDoc').checked = false; datCatDoc(false);
+  tinhBuoc3(); datDung(false); datCamera('tongQuan'); capNhatHud(); veBang3();
+}
+$('btnReset').addEventListener('click', reset);
+function datGonHud(b) {
+  document.body.classList.toggle('hudGon', b); $('btnGonHud').textContent = b ? '▸' : '◂';
+  try { localStorage.setItem('cc_hudGon', b ? '1' : '0'); } catch (e) {}
+}
+function datGonPanel(b) {
+  document.body.classList.toggle('panelGon', b); $('thanPanel').classList.toggle('an', b); $('btnThuGon').textContent = b ? '◂' : '▸';
+  try { localStorage.setItem('cc_panelGon', b ? '1' : '0'); } catch (e) {}
+}
+$('btnGonHud').addEventListener('click', () => datGonHud(!document.body.classList.contains('hudGon')));
+$('btnThuGon').addEventListener('click', () => datGonPanel(!document.body.classList.contains('panelGon')));
+try { datGonHud(localStorage.getItem('cc_hudGon') === '1'); datGonPanel(localStorage.getItem('cc_panelGon') === '1'); } catch (e) {}
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && !['range', 'checkbox'].includes(e.target.type)) return;
+  if (e.code === 'Space') { e.preventDefault(); datDung(!TT.dungLai); }
+  else if (e.key === 'r' || e.key === 'R') reset();
+  else if (e.key === 'l' || e.key === 'L') datNhan(!TT.hienNhan);
+  else if (e.key === 't' || e.key === 'T') (THEO.bat ? tatTheoDoi() : batTheoDoi());
+  else if (e.key === 'h' || e.key === 'H') {
+    const gon = !(document.body.classList.contains('hudGon') && document.body.classList.contains('panelGon'));
+    datGonHud(gon); datGonPanel(gon);
+  }
+  else if (e.key === 'Escape' && TT.chonDiem) datChonDiem(false);
+  else {
+    const ds = ['matCat', 'tongQuan', 'canhCat', 'phieu', 'xichNap', 'lam', 'gomDau', 'bonTDN', 'dauRa', 'bonCao'];
+    const n = parseInt(e.key, 10); if (n >= 0 && n <= 9) datCamera(ds[n]);
+  }
+});
+// Ket qua tinh dung chung (HUD + __sim)
+const KQ = {};
+function tinhKetQua() {
+  const h = CH.mucDau;
+  KQ.vChao = theTichDauChao(h);
+  KQ.vOng = Object.values(THE_TICH_ONG).reduce((a, b) => a + b, 0);
+  KQ.vPhu = V_BON_CAO + V_BAU_LAM + V_HO_GOM;
+  KQ.mChao = (KQ.vChao + KQ.vPhu) * CH.rhoDau / 1000;
+  KQ.mOng = KQ.vOng * CH.rhoDau / 1000;
+  KQ.vTdnBom = CH.theTichTDN + CH.theTichBomLoc;
+  KQ.mTdnBom = KQ.vTdnBom * CH.rhoDau / 1000;
+  KQ.mConLai = CH.khoiLuongDauHeThong / 1000 - KQ.mChao - KQ.mOng - KQ.mTdnBom;
+  // Muc dau de tong = 3,8 t: giai 2HZ*(daiDay*h + DAI_DOC*h^2/caoChao) = V can
+  const vCan = CH.khoiLuongDauHeThong / CH.rhoDau - KQ.vOng - KQ.vPhu - KQ.vTdnBom;
+  const a = 2 * HZ * DAI_DOC / CH.caoChao, b = 2 * HZ * CH.daiDay;
+  KQ.hKhop = vCan > 0 ? (-b + Math.sqrt(b * b + 4 * a * vCan)) / (2 * a) : 0;
+  // Nhiet cap tu hoi (THAT 2.000-2.350 kg/h) -> delta T dau qua bon o luu luong dang dat
+  KQ.hfg = noiSuy(BANG_HFG, CH.apHoiVaoBon + 1.01325);
+  KQ.qHoi = CH.luuLuongHoi.map(m => m * KQ.hfg / 3600);                       // kW
+  KQ.dTDau = KQ.qHoi.map(q => q / (TT.luuLuong / 3600 * CH.rhoDau * CH.cpDau));
+  KQ.tNgap = thoiGianNgap();
+  // Bon trao doi nhiet (hoi ngung trong tam): Q = m_hoi * h_fg ; dT dau = Q / (m_dau * cp) ; LMTD voi hoi ngung o T bao hoa ; U = Q / (A * LMTD)
+  const B = {};
+  B.q = TT.hoi * KQ.hfg / 3600;                                                          // kW
+  B.mDau = TT.luuLuong / 3600 * CH.rhoDau;                                               // kg/s
+  B.dT = B.q / (B.mDau * CH.cpDau);
+  B.tRa = TT.tDauRa; B.tVao = B.tRa - B.dT;
+  KQ.tSatBon = noiSuy(BANG_T, CH.apHoiVaoBon + 1.01325);
+  B.d1 = KQ.tSatBon - B.tVao; B.d2 = KQ.tSatBon - B.tRa;
+  B.lmtd = B.d2 > 0 && B.d1 > B.d2 ? (B.d1 - B.d2) / Math.log(B.d1 / B.d2) : NaN;
+  B.U = B.q * 1000 / (CH.dienTichTDN * B.lmtd);                                         // W/m2.K
+  KQ.bon = B;
+  // Luu luong dau tuan hoan SUY RA tu nhiet hoi + dT dau THAT (vao 150 / ra 170) - bom chua co dong ho
+  KQ.qDauSuy = B.q / (CH.cpDau * Math.max(0.1, TT.tDauRa - CH.tDauVaoBon)) / CH.rhoDau * 3600;
+  // Kenh dau xoan: v = Q / (cao . khe) ; Dh ~ 2.khe ; Blasius f = 0,316.Re^-0,25 ; dP = f.(L/Dh).rho.v^2/2
+  const vX = TT.luuLuong / 3600 / (BTD.caoXoan * BTD.kheDau), dh = 2 * BTD.kheDau * BTD.caoXoan / (BTD.kheDau + BTD.caoXoan);
+  const reX = CH.rhoDau * vX * dh / CH.muDau, fX = 0.316 * Math.pow(reX, -0.25);
+  KQ.xoan = { v: vX, re: reX, dp: fX * XO.daiTam / dh * CH.rhoDau * vX * vX / 2 / 1e5 };
+  KQ.vDN200 = TT.luuLuong / 3600 / (Math.PI * ONG[200][1] ** 2 / 4);
+  KQ.tSatBon = noiSuy(BANG_T, CH.apHoiVaoBon + 1.01325);
+  KQ.tSatTong = noiSuy(BANG_T, CH.apHoiTong + 1.01325);
+  KQ.tChien = CH.daiDay / V_XICH;                                     // phut, lam 1 -> lam 4
+  KQ.vDocChao = TT.luuLuong / 3600 / (2 * HZ * Math.max(0.01, h));    // van toc doc chao trung binh neu toan bo dau chay qua 1 tiet dien
+  KQ.lam = CH.lam.map((l, i) => {
+    const q = dsVan.filter(v => v.lam === i).reduce((a, v) => a + luuLuongVan(v), 0);
+    const qv = dsVan.filter(v => v.lam === i).map(v => luuLuongVan(v));
+    return { q, vKhe: q / 3600 / (l.khe / 1000 * 2 * HZ), vDN65: qv.map(x => x / 3600 / (Math.PI * ONG[65][1] ** 2 / 4)) };
+  });
+}
+function capNhatHud() {
+  tinhKetQua();
+  const hang = (a, b, phan) => `<tr${phan ? ' class="phan"' : ''}><td>${a}</td><td>${b}</td></tr>`;
+  const u = t => `<span class="uocLuong">${t}</span>`;
+  $('bangHud').innerHTML =
+    hang('Chảo: miệng · đáy phẳng', `<b>${mm(L)} · ${mm(CH.daiDay)} mm</b>`) +
+    hang('Rộng trong · cao thành', `${mm(CH.rongChao)} · ${mm(CH.caoChao)} mm`) +
+    hang('Mũi thuyền (mỗi đầu)', `${mm(DAI_DOC)} ngang · dốc ${so(GOC_DOC * 180 / Math.PI, 1)}°`) +
+    hang('Cao độ đáy chảo / miệng (so với sàn)', u(`${mm(Y_DAY)} / ${mm(Y_MIENG)} mm`)) +
+    hang('Tâm lam 1 · 2 · 3 · 4 (x)', X_LAM.map(x => so(x, 2)).join(' · ') + ' m', true) +
+    hang('Bồn cào mì (x)', u(`${so(X_BC0, 2)} – ${so(X_BC1, 2)} m`)) +
+    hang('Gom dầu về bơm (x)', `${so(X_GOM, 2)} m`) +
+    hang('Mức dầu trên đáy', u(`${mm(CH.mucDau)} mm`), true) +
+    hang('Dầu trong chảo + bồn cào + bầu lam + hố gom', `${so(KQ.vChao + KQ.vPhu, 2)} m³ ≈ <b>${so(KQ.mChao, 2)} t</b>`) +
+    hang('Dầu trong ống (theo đường ống vẽ)', u(`${so(KQ.vOng, 2)} m³ ≈ ${so(KQ.mOng, 2)} t`)) +
+    hang('Bồn TĐN + bơm + bồn lọc', u(`${so(KQ.vTdnBom, 2)} m³ ≈ ${so(KQ.mTdnBom, 2)} t`)) +
+    hang(`Còn lại so với ${so(CH.khoiLuongDauHeThong / 1000, 1)} t`, `<b class="${KQ.mConLai > 0.3 ? 'canhBao' : ''}">${so(KQ.mConLai, 2)} t</b>`) +
+    hang('Mức dầu để đủ 3,8 t (tính)', `<b>${mm(KQ.hKhop)} mm</b>`) +
+    hang('Bơm tuần hoàn (đang đặt)', `${so(TT.luuLuong, 0)} m³/h · <span class="uocLuong">giả định</span>`, true) +
+    hang(`→ Lưu lượng dầu suy ra từ hơi + ΔT thật (${so(CH.tDauVaoBon, 0)} → ${so(TT.tDauRa, 0)} °C)`, `<b>${so(KQ.qDauSuy, 0)} m³/h</b>`) +
+    hang('Vận tốc trong DN200', `${so(KQ.vDN200, 2)} m/s`) +
+    hang(`Hơi ${CH.apHoiTong} barg → ${so(CH.apHoiVaoBon, 1)} barg vào bồn`, `T bão hòa ${so(KQ.tSatTong, 1)} → <b>${so(KQ.tSatBon, 1)} °C</b>`) +
+    hang('Bồn trao đổi nhiệt xoắn ốc', `${CH.dienTichTDN} m² · kênh hơi ${mm(BTD.kheHoi)} / dầu ${mm(BTD.kheDau)} mm`) +
+    hang('Tấm dài · số vòng · Ø bộ xoắn', u(`${so(XO.daiTam, 0)} m · ${so(XO.soVong, 0)} vòng · Ø${mm(2 * XO.rNgoai)} mm`)) +
+    hang('Dầu trong kênh xoắn: vận tốc · Re', `${so(KQ.xoan.v, 2)} m/s · ${so(KQ.xoan.re, 0)}`) +
+    hang('→ Trở lực kênh dầu (ước tính)', `<b>${so(KQ.xoan.dp, 2)} bar</b>`) +
+    hang(`<b>Hơi đang đặt ${so(TT.hoi, 0)} kg/h → nhiệt cấp</b>`, `<b>${so(KQ.bon.q, 0)} kW</b>`) +
+    hang(`Dầu ${so(TT.luuLuong, 0)} m³/h: vào → ra bồn`, `${so(KQ.bon.tVao, 1)} → ${u(so(KQ.bon.tRa, 1))} °C (ΔT ${so(KQ.bon.dT, 1)})`) +
+    hang('Chênh nhiệt hơi – dầu: đầu vào / đầu ra · LMTD', `${so(KQ.bon.d1, 1)} / ${so(KQ.bon.d2, 1)} · ${so(KQ.bon.lmtd, 1)} °C`) +
+    hang('→ Hệ số truyền nhiệt U cần có', `<b>${so(KQ.bon.U, 0)} W/m²·K</b>`) +
+    hang('Nước ngưng ra bẫy hơi', `${so(TT.hoi, 0)} kg/h`) +
+    hang(`Nhiệt cấp từ hơi ${CH.luuLuongHoi.map(v => v.toLocaleString('vi-VN')).join('–')} kg/h`, `<b>${KQ.qHoi.map(q => so(q, 0)).join('–')} kW</b>`) +
+    hang(`→ ΔT dầu qua bồn ở ${so(TT.luuLuong, 0)} m³/h`, `${KQ.dTDau.map(t => so(t, 1)).join('–')} °C`) +
+    hang('<b>BƯỚC 3 · vắt ra (mô hình)</b>', `<b>${so(SP.m, 1)} g · ẩm ${so(SP.am * 100, 2)} % · dầu ${so(SP.dau * 100, 1)} %</b>`, true) +
+    hang('Nước bay hơi · dầu theo sản phẩm', `${so(SP.bayHoi, 0)} · ${so(SP.dauTheo, 0)} kg/h`) +
+    hang('Nhiệt cho sản phẩm / hơi cấp → tổn thất', `${so(SP.qSanPham, 0)} / ${so(SP.qHoi, 0)} kW → <b>${so(SP.tonThat / SP.qHoi * 100, 0)} %</b>`) +
+    hang(`Hơi chạy không tải (THAT ${CH.hoiKhongTai.join('–')}) → tổn thất nền`, `${so(SP.hoiKT, 0)} kg/h ≈ ${so(SP.qKT, 0)} kW`) +
+    hang('Hơi dự báo = lý thuyết sản phẩm + không tải', `${so(SP.hoiLT, 0)} + ${so(SP.hoiKT, 0)} = <b>${so(SP.hoiDuBao, 0)} kg/h</b>`) +
+    hang('→ So với hơi đang đặt', `<b class="${Math.abs(TT.hoi - SP.hoiDuBao) > 0.1 * TT.hoi ? 'canhBao' : ''}">${TT.hoi - SP.hoiDuBao >= 0 ? '+' : ''}${so(TT.hoi - SP.hoiDuBao, 0)} kg/h (${so((TT.hoi - SP.hoiDuBao) / TT.hoi * 100, 0)} %)</b>`) +
+    hang('Sôi theo lam 1 · 2 · 3 · 4 (mô hình)', SP.vung.map(v => v.soi).join(' · ')) +
+    hang(`Tốc độ xích chén (${TT.hangPhut} hàng × 127 mm)`, `${so(V_XICH, 2)} m/phút`, true) +
+    hang('Thời gian lam 1 → lam 4', `<b>${so(KQ.tChien, 2)} phút</b> (${so(KQ.tChien * 60, 0)} s)`) +
+    hang(`Năng suất (8 chén × ${TT.hangPhut} hàng/phút)`, `${NANG_SUAT.toLocaleString('vi-VN')} vắt/h`) +
+    hang('Thời gian mì ngập dầu (theo mức dầu)', `<b>${so(KQ.tNgap, 0)} s</b> (${so(KQ.tNgap / 60, 2)} phút)`) +
+    hang('Vòng xích chén · số hàng / chén', u(`${so(DUONG_CHEN.dai, 1)} m · ${N_HANG} hàng · ${(N_HANG * CH.soChen).toLocaleString('vi-VN')} chén`)) +
+    hang('Vòng xích nắp · số tấm nắp', u(`${so(DUONG_NAP.dai, 1)} m · ${N_NAP} tấm`));
+  $('bangLam').innerHTML = '<tr><th>Lam</th><th>SP °C</th><th>PV T / P</th><th>Van T / P %</th><th>Q m³/h</th><th>v khe m/s</th></tr>' +
+    CH.lam.map((l, i) => `<tr><td>${l.ten}</td><td>${so(l.sp, 0)}</td><td>${so(l.pv[0], 1)} / ${so(l.pv[1], 1)}</td><td>${so(l.van[0], 0)} / ${so(l.van[1], 0)}</td><td>${so(KQ.lam[i].q, 0)}</td><td>${so(KQ.lam[i].vKhe, 2)}</td></tr>`).join('');
+  nhanMucDau.element.innerHTML = `Mức dầu ${mm(CH.mucDau)} mm · <small>vừa lút chén (giả định)</small>`;
+  $('txtMucKhop').textContent = `${mm(KQ.hKhop)} mm`;
+  nhanBon.hoi.element.innerHTML = `Hơi vào · <small>${so(CH.apHoiVaoBon, 1)} barg · ${so(KQ.tSatBon, 1)} °C · ${so(TT.hoi, 0)} kg/h</small>`;
+  nhanBon.vao.element.innerHTML = `Dầu vào bồn · <b>${so(KQ.bon.tVao, 1)} °C</b>`;
+  nhanBon.ra.element.innerHTML = `Dầu ra bồn · <b>${so(KQ.bon.tRa, 1)} °C</b> → header`;
+  nhanBon.ngung.element.innerHTML = `Nước ngưng · <small>${so(TT.hoi, 0)} kg/h → bẫy hơi</small>`;
+  nhanBon.q.element.innerHTML = `BỒN TRAO ĐỔI NHIỆT · <small>Q ≈ ${so(KQ.bon.q, 0)} kW · ${CH.dienTichTDN} m² · U ≈ ${so(KQ.bon.U, 0)} W/m²·K</small>`;
+  $('hudTomTat').textContent = `${so(TT.luuLuong, 0)} m³/h · dầu chảo ${so(KQ.mChao, 2)} t`;
+  const cb = [];
+  if (KQ.mConLai > 0.3) cb.push(`⚠ Còn ${so(KQ.mConLai, 1)} t dầu chưa có chỗ chứa ở mức ${mm(CH.mucDau)} mm → mức đủ 3,8 t ≈ ${mm(KQ.hKhop)} mm (nút cam bên phải).`);
+  if (SP.am > 0.02) cb.push(`⚠ Ẩm vắt ra dự báo ${so(SP.am * 100, 2)} % > 2 % → mì chưa khô (tăng nhiệt độ dầu / giảm tốc độ / tăng mức dầu).`);
+  if (!(KQ.bon.d2 > 0.5)) cb.push(`⚠ Dầu ra bồn ${so(KQ.bon.tRa, 1)} °C sát / vượt nhiệt độ hơi bão hòa ${so(KQ.tSatBon, 1)} °C → không đạt được, tăng áp hơi hoặc giảm nhiệt độ đặt.`);
+  if (Math.abs(TT.luuLuong - KQ.qDauSuy) > 0.2 * KQ.qDauSuy) cb.push(`⚠ Bơm đặt ${so(TT.luuLuong, 0)} m³/h lệch lưu lượng suy ra ${so(KQ.qDauSuy, 0)} m³/h → với hơi đang đặt, dầu vào bồn sẽ là ${so(KQ.bon.tVao, 1)} °C (thực tế 145–154).`);
+  if (KQ.qDauSuy < CH.bom.qMin) cb.push(`ℹ Lưu lượng suy ra ${so(KQ.qDauSuy, 0)} m³/h thấp hơn mức nhỏ nhất trên nhãn bơm (${CH.bom.qMin}) → bơm đang chạy tiết lưu / phía thấp, hoặc cp dầu thực khác giả định.`);
+  if (KQ.bon.d2 > 0.5 && KQ.bon.d2 < 3) cb.push(`⚠ Chênh nhiệt đầu ra chỉ ${so(KQ.bon.d2, 1)} °C → bồn phải làm việc rất sát, áp hơi tụt là thiếu nhiệt.`);
+  if (KQ.hKhop > CH.caoChao) cb.push('⚠ Mức dầu tính ra cao hơn thành chảo → còn chỗ chứa dầu khác (bồn trung gian?).');
+  const vMax = Math.max(...KQ.lam.flatMap(x => x.vDN65));
+  if (vMax > 3.5) cb.push(`⚠ Vận tốc ống DN65 lớn nhất ${so(vMax, 1)} m/s (> 3,5 m/s).`);
+  $('txtCanhBao').innerHTML = cb.join('<br>');
+}
+
+// ---------- Dieu khien mat cat ----------
+document.querySelectorAll('.luoiCat button').forEach(b => b.addEventListener('click', () => datCat(b.dataset.truc)));
+$('sViTriCat').addEventListener('input', e => { if (TT.catTruc) { TT.catViTri[TT.catTruc] = Number(e.target.value); capNhatMatPhang(); } });
+const oNhapCat = taoONhap($('sViTriCat'));
+oNhapCat.title = 'Nhập vị trí mặt cắt (m) rồi Enter';
+window.veONhapCat = function () {
+  if (document.activeElement === oNhapCat) return;
+  oNhapCat.disabled = !TT.catTruc;
+  oNhapCat.value = TT.catTruc ? +TT.catViTri[TT.catTruc].toFixed(3) : '';
+};
+veONhapCat();
+oNhapCat.addEventListener('change', () => {
+  const truc = TT.catTruc, v = Number(oNhapCat.value);
+  if (truc && oNhapCat.value.trim() !== '' && isFinite(v)) {
+    const tr = TRUC[truc];
+    TT.catViTri[truc] = Math.min(tr.max, Math.max(tr.min, v));
+    $('sViTriCat').value = TT.catViTri[truc];
+    capNhatMatPhang();
+  }
+  oNhapCat.value = ''; veONhapCat();
+});
+$('cDaoCat').addEventListener('change', e => { TT.catDao = e.target.checked; capNhatMatPhang(); });
+$('cHienMp').addEventListener('change', capNhatMatPhang);
+$('cToCat').addEventListener('change', capNhatMatPhang);
+$('cLatMong').addEventListener('change', e => { TT.latMong = e.target.checked; capNhatMatPhang(); });
+$('btnNhinVuong').addEventListener('click', nhinVuongGoc);
+function datChonDiem(b) {
+  TT.chonDiem = b;
+  $('btnChonDiem').classList.toggle('dangChon', b);
+  $('btnChonDiem').textContent = b ? '⊕ Nhấp lên mô hình… (Esc hủy)' : '⊕ Chọn điểm trên mô hình';
+  renderer.domElement.classList.toggle('chonDiem', b);
+}
+$('btnChonDiem').addEventListener('click', () => datChonDiem(!TT.chonDiem));
+let _xuong = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { if (e.button === 0) _xuong = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!TT.chonDiem || e.button !== 0 || !_xuong || Math.hypot(e.clientX - _xuong[0], e.clientY - _xuong[1]) > 4) return;
+  const hit = vatDuoiChuot(e.clientX, e.clientY);
+  if (!hit) return;
+  const truc = TT.catTruc || 'x', t = TRUC[truc];
+  datCat(truc, Math.min(t.max, Math.max(t.min, hit.point[truc])));
+  datChonDiem(false);
+});
+ganThanhTruot('sNhayZoom', 'vNhayZoom', () => TT.nhayZoom, v => { TT.nhayZoom = v; }, v => `${so(v, 1)}×`);
+
+/* =====================================================================
+   17. VONG LAP
+   ===================================================================== */
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); nhanRenderer.setSize(innerWidth, innerHeight);
+});
+const dongHoTG = new THREE.Clock();
+let demFps = 0, soKhung = 0, demHud = 0;
+function vongLap() {
+  const dtRaw = dongHoTG.getDelta();
+  const dtThuc = Math.min(dtRaw, 0.05);
+  const dt = TT.dungLai ? 0 : dtThuc;
+  if (dt > 0) {
+    capNhatXich(dt * TT.tua);
+    TT.tgXit += dt * TT.tua; capNhatXit(TT.tgXit);
+    if (TT.hienHat) capNhatHatHoi(dt);
+    if (TT.hienSoi) capNhatSoi(dt);
+    if (TT.hienHat) capNhatHat(dt);
+    if (TT.hienHat) capNhatDongOng(dt);
+    canhBom.rotation.x += dt * 25;
+    vlMatDau.uniforms.uT.value += dt;
+  }
+  capNhatTheoDoi(dtThuc);
+  for (const o of nhomDau.children) if (o.userData.matDau) o.visible = !TT.catTruc;
+  capNhatCamera(Math.min(dtRaw, 0.25));
+  const gan = TT.catTruc !== 'x';
+  for (const o of dsNhanGan) o.visible = gan && camera.position.distanceTo(o.position) < 7;
+  for (const o of dsNhanGanXich) o.visible = gan && camera.position.distanceTo(o.position) < 6;
+  for (const o of [nhanBon.hoi, nhanBon.vao, nhanBon.ra, nhanBon.ngung]) o.visible = gan && camera.position.distanceTo(o.position) < 8;
+  for (const o of dsNhanOngKhoi) o.visible = gan && nhomChup.visible && camera.position.distanceTo(o.position) < 8;
+  for (const o of dsNhanVan) o.visible = gan && camera.position.distanceTo(o.position) < 5;
+  for (const n of dsNhanHmi) n.o.visible = gan && camera.position.distanceTo(n.o.position) < 4.5;
+  capNhatNhanTheoMatCat();
+  demHud += dtThuc; if (demHud > 0.5) { capNhatHud(); capNhatMatDau(); tinhThoiGianTen(); demHud = 0; }
+  demFps += dtThuc; soKhung++;
+  if (demFps > 0.5) { $('fps').textContent = `${Math.round(soKhung / demFps)} FPS`; demFps = 0; soKhung = 0; }
+  renderer.render(scene, camera);
+  nhanRenderer.render(scene, camera);
+}
+
+// ---- Theo doi 1 vat mi: camera bam theo 1 hang chen, khung cam danh dau chen, bang so lieu tuc thoi ----
+const THEO = { bat: false, k: -1, P: null };
+const khungTheo = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.125, 0.05, 0.125)), new THREE.LineBasicMaterial({ color: 0xF37021, depthTest: false }));
+khungTheo.renderOrder = 30; khungTheo.visible = false; khungTheo.userData.boQua = true; scene.add(khungTheo);
+const Z_THEO = Z_CHEN[4];
+function batTheoDoi() {
+  let tot = -1, sTot = -1e9;                                                 // chon hang sap nhan mi (s ngay truoc diem nhan mi)
+  for (let k = 0; k < N_HANG; k++) { const s = (k * BUOC_THUC + quangXich) % DUONG_CHEN.dai; if (s < S_PHEU && s > sTot) { sTot = s; tot = k; } }
+  THEO.k = tot; THEO.bat = true; THEO.P = null;
+  $('theoDoi').classList.remove('an'); $('cCatDoc').checked = true; datCatDoc(true); datCat('');
+  const p = diemTrenDuong(DUONG_CHEN, sTot, CH.caoChen / 2);
+  zoomDich.cam = null; bayToi([p.x + 0.75, p.y + 0.32, Z_THEO + 1.15], [p.x, p.y, Z_THEO], 1.0);
+}
+function tatTheoDoi() { THEO.bat = false; khungTheo.visible = false; $('theoDoi').classList.add('an'); }
+$('btnTheoDoi').addEventListener('click', batTheoDoi);
+$('zTheoDoi').addEventListener('click', () => THEO.bat ? tatTheoDoi() : batTheoDoi());
+$('btnTatTheoDoi').addEventListener('click', tatTheoDoi);
+let demTheo = 0;
+function capNhatTheoDoi(dt) {
+  if (!THEO.bat) return;
+  const s = (THEO.k * BUOC_THUC + quangXich) % DUONG_CHEN.dai, p = diemTrenDuong(DUONG_CHEN, s, 0);
+  const P = new THREE.Vector3(p.x, p.y + CH.caoChen / 2, Z_THEO);
+  khungTheo.visible = true; khungTheo.position.copy(P); khungTheo.rotation.z = p.goc;
+  if (THEO.P && !tween) { const d = P.clone().sub(THEO.P); camera.position.add(d); controls.target.add(d); }      // giu goc nhin nguoi dung dang xoay
+  THEO.P = P;
+  demTheo += dt; if (demTheo < 0.15) return; demTheo = 0;
+  const i = Math.min(NS_NGAP, Math.max(0, Math.round(s / DS_NGAP))), yDau = Y_DAY + CH.mucDau;
+  const X = amTai(s), W = X * SP.S, F = SP.heSoDau * Math.max(0, SP.W0 - W), m = SP.S + W + F;
+  const coMi = s >= S_PHEU && s < S_DO, ngap = coMi && p.x > 0 && p.x < L && p.y + CH.caoChen / 2 < yDau;
+  const tNgap = NGAP[i] / (V_XICH / 60), e = eTai(s);
+  let tt;
+  if (s < S_PHEU) tt = 'Chờ nhận mì ở đầu vào';
+  else if (s >= S_DO) tt = 'Đã đổ ra băng tải → làm nguội';
+  else if (!ngap && tNgap < 1) tt = 'Đã có mì · xịt khí sửa mì · đang xuống chảo';
+  else if (ngap) tt = `Đang chiên · ${CH.lam[vungCua(p.x)].ten} · ${e > 0 ? SP.vung[vungCua(p.x)].soi : 'đang gia nhiệt'}`;
+  else tt = 'Đã lên khỏi dầu · ráo dầu, ra đầu chảo';
+  const amVao = SP.W0 / (SP.S + SP.W0), amWb = coMi || s >= S_DO ? W / m : amVao;
+  $('tdTrangThai').textContent = tt;
+  $('tdThanh').style.width = `${Math.round(100 * Math.min(1, Math.max(0, (amVao - amWb) / (amVao - SP.am))))}%`;
+  const h = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+  $('tdBang').innerHTML =
+    h('Vị trí x · thời gian đã ngập dầu', `${so(p.x, 2)} m · <b>${so(tNgap, 0)} s</b> / ${so(SP.tNgap, 0)} s`) +
+    h('Nhiệt độ dầu tại chỗ', ngap ? `<b>${so(tDauTai(p.x), 1)} °C</b>` : '–') +
+    h('Ẩm (cơ sở ướt)', `<b>${so(100 * amWb, 1)} %</b> <small>(vào ${so(100 * amVao, 0)} % → ra ${so(100 * SP.am, 1)} %)</small>`) +
+    h('Dầu đã ngấm', `${so(100 * (coMi || s >= S_DO ? F / m : 0), 1)} %`) +
+    h('Khối lượng vắt', `${so(coMi || s >= S_DO ? m : SP.S + SP.W0, 1)} g`) +
+    h('Tốc độ bay hơi (1 vắt)', ngap ? `<b>${so(e, 2)} g/s</b>` : '–');
+  if (s > S_DO + 1.2 && s < S_DO + 1.3) tatTheoDoi();
+}
+
+// Khoi dong
+xayDau();
+tinhBuoc3();
+datKim(kimHoiTong, CH.apHoiTong / 16); datKim(kimHoiBon, CH.apHoiVaoBon / 16); datKim(kimDay, 0.45); datKim(kimRa, 0.4);
+apDungDoTrong(TT.doTrong);
+capNhatNhanVan();
+khoiTaoMatCat(); datCat('');
+datCamera('tongQuan'); camera.position.set(...CAM.tongQuan.pos); tween = null;
+capNhatHud();
+for (let k = 0; k < 450; k++) { capNhatHat(0.1); capNhatHatHoi(0.1); }      // chay truoc 45 s de dong dau / hoi da on dinh khi mo
+tinhBuoc3();
+capNhatXich(0);
+tinhThoiGianTen(); capNhatDongOng(0);
+for (let k = 0; k < 300; k++) capNhatSoi(0.1);       // chay truoc 30 s cho hoi kip len ong khoi
+renderer.setAnimationLoop(vongLap);
+window.__simReady = true;
+window.__sim = { TT, CH, KQ, SP, XO, TT3, THEO, batTheoDoi, E_X, duLieuMD, heHatSoi: { BOT, SUONG, GIOT }, E_MAX: () => E_MAX, tinhBuoc3, datTocDo, K: () => K_CHIEN, X_LAM, X_BC0, X_BC1, X_GOM, DUONG_CHEN, DUONG_NAP, N_HANG, N_NAP, S_PHEU, S_DO, thoiGianNgap, capNhatXich, THE_TICH_ONG, dsVan, hat: { hLoai, hPos, hPosChao, diemHat }, camera, controls, renderer, datCat, datCamera, datCatDoc, tinhKetQua,
+  so: { L, Y_DAY, Y_MIENG, GOC_DOC, V_XICH, NANG_SUAT, LECH_LAM4 } };
+$('dangTai').style.display = 'none';
+</script>
+</body>
+</html>
