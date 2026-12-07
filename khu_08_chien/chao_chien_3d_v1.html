@@ -330,6 +330,9 @@ const CH = {
   soChen: 8, buocChen: 0.120, buocHang: 0.127, hangPhut: 60, chenCachDay: 0.035, caoChen: 0.027, rongXich: 0.98,
   // Khuon chen moi (THAT): mieng 107 R28, day 103, cao 27, vanh 4, lo O3,2 buoc 4,9 luc giac 60°
   chen: { mieng: 0.107, rMieng: 0.028, day: 0.103, vanh: 0.004, dkLo: 0.0032, buocLo: 0.0049 },
+  // Khay hang chen (THAT ban ve Lucas 07/12): 8 chen dap tren 1 khay rong 108 mm (doc chieu chay), tam chen dau cach mep 59, buoc 120;
+  // 2 dau khay co tai bat oc (2 lo cach 28 mm) bat len TAI GA cua xich C2050 - chen KHONG bat o day
+  khayChen: { rong: 0.108, tuMep: 0.059, haTai: 0.006, daiTai: 0.026, rongTai: 0.07, buocLo: 0.028, day: 0.0012 },
   // Duong xich chen - UOC LUONG theo sketch anh 2 (chieu dung ~5 mm/px suy tu cao chao 260 mm; chieu ngang sketch khong theo ty le)
   xichChen: {
     // Dau vao: theo ban ve dau chien (Lucas 06/12): nhanh tren nam ngang ~4,4 m truoc mui thuyen, roi xuong chao song song doc
@@ -338,9 +341,9 @@ const CH = {
     yTrenRa: 0.22, sauMiengRa: 2.2, rNhongRa: 0.155,      // nhanh tren dau ra cao hon mieng 220 mm; nhong ra cach mui thuyen ra 2,2 m
     yHoi: 0.55,                                           // GIA DINH: nhanh hoi duoi chao ha thap (sketch ~0,80 m) de tranh bau lam / ong chia
     xBatDauXeo: 0.6,                                      // THAT: dau vao chi 1 nhong, nhanh hoi gan dau chao di xeo len nhong (diem bat dau xeo: GIA DINH)
-    rBo: 0.30, rDay: 0.40, zXich: 0.49                    // ban kinh bo cong; xich 2 ben (tam 980 mm - THAT)
+    rBo: 0.30, rDay: 0.40, zXich: 0.52                    // ban kinh bo cong; xich C2050 2 ben: duong xich z = +-0,52 (GIA DINH), tai ga bat khay chen tai z = +-0,49 (tam 980 mm - THAT)
   },
-  xichNap: { yTren: 0.155, rNhong: 0.10, xVao: 0.35, khe: 0.004, zXich: 0.53 },   // UOC LUONG sketch: nhanh tren cao hon mieng 155 mm; nhong nap cach mui thuyen 350 mm
+  xichNap: { yTren: 0.155, rNhong: 0.10, xVao: 0.35, khe: 0.004, zXich: 0.57 },   // UOC LUONG sketch: nhanh tren cao hon mieng 155 mm; nhong nap cach mui thuyen 350 mm
   phieu: { x: -4.1 },                // UOC LUONG: cho mi roi vao chen (ngay sau nhong dau vao, theo ban ve dau chien)
   xuongCa: { soTang: 5, a0: 0.22, phu: 0.08, doc: 0.18, khe: 0.03, caoGo: 0.05, docNgang: 0.04 },   // docNgang: mang cao o tam chao, doc ve 2 ben (Lucas 07/12: kieu hoi V)   // GIA DINH: so tang, nua be rong chop V, chong mi, do doc tam, khe hoi giua tang, cao go mang (m)
   hienMayHung: false,                // Lucas 06/12: "bo luon cum dao cat doan" -> an may hung (8 mang + hoc 4 canh khe + 8 pheu); dat true de hien lai
@@ -1536,7 +1539,7 @@ function vienBoTron(w, r, n) {
 function taoHinhChen() {
   const C = CH.chen, H = CH.caoChen, n = 5;
   const rDay = C.rMieng - (C.mieng - C.day) / 2;
-  const A = vienBoTron(C.day, rDay, n), B = vienBoTron(C.mieng, C.rMieng, n), V = vienBoTron(C.mieng + 2 * C.vanh, C.rMieng + C.vanh, n), m = A.length;
+  const A = vienBoTron(C.day, rDay, n), B = vienBoTron(C.mieng, C.rMieng, n), V = vienBoTron(C.mieng + 0.001, C.rMieng + 0.0005, n), m = A.length;
   const pos = [], uv = [], iT = [], iD = [];
   for (const [vong, y] of [[A, 0], [B, H], [V, H]]) for (const [x, z] of vong) { pos.push(x, y, z); uv.push(0, 0); }
   for (let i = 0; i < m; i++) { const j = (i + 1) % m; iT.push(i, m + i, m + j, i, m + j, j, m + i, 2 * m + i, 2 * m + j, m + i, 2 * m + j, m + j); }
@@ -1578,8 +1581,28 @@ const cvSoiMi = taoCanvas(256, 256, (g, w, h) => {
 const vlMiChen = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, map: taoTex(cvSoiMi, 1, 1) });
 // Instanced: chen (N_HANG x 8), thanh ngang moi hang, mi (trong chen + tren bang tai), tam nap
 const chen = new THREE.InstancedMesh(taoHinhChen(), [vlChenThan, vlChenDay], N_HANG * CH.soChen);
-const gThanh = new THREE.BoxGeometry(0.022, 0.006, CH.rongXich + 0.02); gThanh.translate(0, -0.006, 0);
-const thanhHang = new THREE.InstancedMesh(gThanh, vlKhung, N_HANG);
+// Khay hang chen: tam phang o mieng chen co 8 lo + 2 tai bat oc len tai ga xich C2050 (thay cho thanh ngang duoi day chen)
+function taoKhayHang() {
+  const K = CH.khayChen, H = CH.caoChen, zMep = Z_CHEN[CH.soChen - 1] + K.tuMep, zBu = CH.rongXich / 2, ds = [];
+  const sh = new THREE.Shape(); sh.moveTo(-K.rong / 2, -zMep); sh.lineTo(K.rong / 2, -zMep); sh.lineTo(K.rong / 2, zMep); sh.lineTo(-K.rong / 2, zMep); sh.closePath();
+  for (const zc of Z_CHEN) {
+    const lo = new THREE.Path(), v = vienBoTron(CH.chen.mieng - 0.003, CH.chen.rMieng - 0.0015, 5);
+    v.forEach(([x, z], i) => i ? lo.lineTo(x, zc + z) : lo.moveTo(x, zc + z)); lo.closePath(); sh.holes.push(lo);
+  }
+  const tam = new THREE.ExtrudeGeometry(sh, { depth: K.day, bevelEnabled: false, curveSegments: 4 }); tam.rotateX(Math.PI / 2); tam.translate(0, H + K.day, 0);
+  ds.push(tam.deleteAttribute('uv') && tam);
+  const hop2 = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); g.deleteAttribute('uv'); return g.toNonIndexed(); };
+  for (const sz of [-1, 1]) {
+    ds.push(hop2(K.rong, K.haTai, K.day, 0, H + K.day - K.haTai / 2, sz * zMep));                                   // vach gap xuong o mep khay
+    ds.push(hop2(K.rongTai, K.day, zBu + K.daiTai / 2 - zMep, 0, H + K.day - K.haTai, sz * (zMep + zBu + K.daiTai / 2) / 2));   // tai bat oc
+    ds.push(hop2(0.045, 0.003, 0.04, 0, H - K.haTai - 0.002, sz * zBu));                                              // tai ga xich C2050 (duoi tai khay)
+    ds.push(hop2(0.045, 0.016, 0.003, 0, H - K.haTai - 0.01, sz * (zBu + 0.022)));                                   // phan gap dung cua tai ga noi vao ma xich
+    for (const sx of [-1, 1]) { const b = new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 6); b.translate(sx * K.buocLo / 2, H + K.day - K.haTai + 0.003, sz * zBu); b.deleteAttribute('uv'); ds.push(b.toNonIndexed()); }   // 2 bu long
+  }
+  return mergeGeometries(ds);
+}
+const gThanh = taoKhayHang();
+const thanhHang = new THREE.InstancedMesh(gThanh, vlInox, N_HANG);
 const gMi = new THREE.BoxGeometry(0.094, 0.024, 0.094); gMi.translate(0, 0.0155, 0);
 const SO_MI_MAX = N_HANG * CH.soChen + Math.ceil((DAI_ROI + DAI_BT_S) / BUOC_THUC + 2) * CH.soChen;
 const miKhoi = new THREE.InstancedMesh(gMi, vlMiChen, SO_MI_MAX);
@@ -1615,7 +1638,7 @@ function veXich(duong, lech, zXich) {
   m.castShadow = true; scene.add(m); dsTexXich.push({ t, chieu: 1 });
   return m;
 }
-veXich(DUONG_CHEN, -0.018, XC.zXich);
+veXich(DUONG_CHEN, CH.caoChen - CH.khayChen.haTai - 0.016, XC.zXich);   // xich C2050 ngang tam tai ga (duoi tai khay)
 veXich(DUONG_NAP, 0.004, XN.zXich);
 // Nhong: dia 2 ben + truc; chieu = 1 (vong xich chen cung chieu kim dong ho), -1 (xich nap)
 const dsNhong = [];
@@ -1846,7 +1869,7 @@ const thoiGianNgap = () => TONG_NGAP / (V_XICH / 60);
 if (CH.hienMayHung) nhan('Máy hứng · <small>8 máng (từ dao cắt – khu 7) → hộc đổ 4 cánh khế → 8 phễu → chén</small>', XP, Y_ROTOR + 0.62, 0.3);
 else nhan('Mì vào chén · <small>cụm dao cắt + máy hứng: đã bỏ khỏi mô hình</small>', XP, Y_TREN_VAO + 0.35, 0.3);
 nhan(`2 ống xịt khí nén sửa mì · <small>Ø34 tròn · Ø34 + vuông 40×40 · tâm cách 127 mm · xịt qua lại ±${mm(XK.hanhTrinh)} mm, ${XK.lanPhut} lần/phút (giả định)</small>`, (XK.x[0] + XK.x[1]) / 2, Y_XIT + 0.3, 0.2);
-nhan(`Xích chén · <small>8 chén/hàng × bước ${mm(CH.buocHang)} · ${N_HANG} hàng</small>`, XC.xNhongVao + 0.3, Y_TREN_VAO - 0.3, XC.zXich + 0.3);
+nhan(`Xích chén C2050 · <small>khay 8 chén (rộng 108) bắt lên tai gá xích · bước ${mm(CH.buocHang)} · ${N_HANG} hàng</small>`, XC.xNhongVao + 0.3, Y_TREN_VAO - 0.3, XC.zXich + 0.3);
 nhan(`Xích nắp · <small>tấm nắp đè mì không nổi · ${N_NAP} tấm</small>`, X_GIUA - 4, Y_NAP_TREN + 0.12, XN.zXich + 0.1);
 nhan('Nhánh hồi xích chén · <small>chén úp, dưới chảo (cao độ giả định)</small>', X_GIUA + 2, Y_HOI_XICH - 0.12, XC.zXich + 0.25);
 nhan(`Băng tải dây PU Ø${mm(CH.bangTai.dkDay)} · <small>${SO_DAY_PU} dây, bước ${mm(CH.bangTai.buocDay)} (giả định) → làm nguội (khu 9)</small>`, X_BT0 + CH.bangTai.dai * 0.6, Y_BT + 0.15, 0.6);
