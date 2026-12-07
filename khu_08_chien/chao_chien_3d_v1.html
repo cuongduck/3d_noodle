@@ -56,6 +56,12 @@
   .hangTruot input[type=range]{flex:1;min-width:0}
   .oNhap{width:50px;flex:none;text-align:right;background:#f4f7fb;color:#10223a;border:1px solid var(--denim);border-radius:3px;padding:1px 3px;font-size:11px;font-variant-numeric:tabular-nums}
   .oNhap:focus{outline:2px solid var(--cam)}
+  .luoiTS{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;margin:2px 0 4px}
+  .luoiTS label{display:flex;flex-direction:column;color:var(--chuMo);font-size:10.5px;line-height:1.25}
+  .luoiTS label .hang{display:flex;align-items:center;gap:4px;margin-top:1px}
+  .luoiTS input{width:100%;text-align:right;background:#f4f7fb;color:#10223a;border:1px solid var(--denim);border-radius:3px;padding:1px 4px;font-size:11.5px;font-variant-numeric:tabular-nums}
+  .luoiTS input:focus{outline:2px solid var(--cam)}
+  .luoiTS small{color:#8597ad;white-space:nowrap}
   .luoiVan{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
   .luoiVan .nhom{margin:3px 0}
   .nutRong{width:100%;margin:2px 0 6px;background:var(--cam);color:#fff;border:none;border-radius:5px;padding:6px;font-weight:600;cursor:pointer;font-size:11.5px}
@@ -156,13 +162,14 @@
     <button id="btnBang3" class="nutRong">📈 Đường cong chiên &amp; cân bằng nhiệt (bước 3)</button>
     <button id="btnTheoDoi" class="nutRong" title="Camera bám theo 1 vắt mì từ lúc nhận mì đến lúc ra khỏi chảo">👁 Theo dõi 1 vắt mì qua chảo</button>
     <button id="btnMucKhop" class="nutRong" title="Đặt mức dầu sao cho tổng dầu (chảo + ống + bồn TĐN + bơm/bồn lọc) = 3,8 t">⇅ Đặt mức dầu cho đủ 3,8 t (<span id="txtMucKhop">–</span>)</button>
+    <div class="tieuDeNho">THÔNG SỐ VẬN HÀNH · SỬA ĐƯỢC (Enter để tính lại)</div>
+    <div class="luoiTS" id="luoiTS"></div>
+    <div class="hangChk"><label title="Bỏ chọn để tự đặt lưu lượng bơm bằng thanh trượt (khi đó nhiệt dầu trước bồn là kết quả tính)"><input type="checkbox" id="cQTuTinh" checked> Lưu lượng bơm tự tính từ nhiệt hơi + ΔT dầu</label></div>
     <div class="nhom"><label>Lưu lượng bơm tuần hoàn <b id="vLuuLuong"></b></label>
-      <input type="range" id="sLuuLuong" min="80" max="360" step="1"></div>
+      <input type="range" id="sLuuLuong" min="30" max="400" step="1"></div>
     <div class="tieuDeNho">BỒN TRAO ĐỔI NHIỆT · HƠI → DẦU</div>
     <div class="nhom"><label>Lưu lượng hơi · tự tính <b id="vHoi"></b></label>
       <div class="goiY" id="txtHoiDo" style="margin-top:2px"></div></div>
-    <div class="nhom"><label>Nhiệt độ dầu ra bồn (THAT 168–171) <b id="vTDauRa"></b></label>
-      <input type="range" id="sTDauRa" min="160" max="175" step="0.5"></div>
     <div class="nhom"><label>Tua thời gian (xích, mì) <b id="vTua"></b></label>
       <input type="range" id="sTua" min="0.5" max="10" step="0.5"></div>
     <div class="tieuDeNho">VAN THÀNH PHẦN · % MỞ (HMI 06/12/2026)</div>
@@ -342,7 +349,8 @@ const CH = {
   khoiLuongVat: 0.060,               // THAT: 59-61 g sau chien (dung o buoc 3)
   // Buoc 3 - san pham & mo hinh chien
   sanPham: {
-    khoiLuongRa: 0.060, amVao: 0.45, amRa: 0.013, dauRa: 0.17, tMiVao: 55,   // THAT: 59-61 g, am 45 % -> 1,3 %, lipit 16-18 %, mi vao 50-60 °C
+    khoiLuongRa: 0.060, amVao: 0.45, amRa: 0.013, dauRa: 0.17, dauVao: 0, tMiVao: 55,   // dauVao: lipit trong vat truoc chien (GIA DINH 0 - chua co so, sua duoc tren bang)
+      // THAT: 59-61 g, am 45 % -> 1,3 %, lipit 16-18 %, mi vao 50-60 °C
     tSoi: 102,             // GIA DINH: nhiet do soi cua nuoc trong mi (°C)
     Xc: 0.35,              // GIA DINH: am toi han (co so kho) - het giai doan toc do khong doi
     treGiaNhiet: 3,        // GIA DINH: s tu luc ngap dau den luc bat dau soi (mi 55 °C -> ~100 °C)
@@ -764,13 +772,16 @@ function vanControl(x, y, z) {                     // VAN BUOM KHI NEN DN65 (the
   }
   const co = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.07, 14), vlXanhVan); co.rotation.x = Math.PI / 2; co.position.z = -0.085; g.add(co);
   const de = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.012), vlXanhVan); de.position.z = -0.12; g.add(de);
-  const td = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.075, 0.075), vlXanhVan); td.position.z = -0.165; g.add(td);       // than bo truyen dong
+  // bo truyen dong rack & pinion dat DOC THEO DUONG ONG (Lucas 07/12): truc dai cua bo truyen dong song song ong (ong dung -> bo truyen dong dung)
+  const bt = new THREE.Group(); bt.position.z = -0.165; bt.rotation.z = Math.PI / 2; g.add(bt);
+  const td = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.075, 0.075), vlXanhVan); bt.add(td);
   for (const sx of [-1, 1]) {
-    const nap = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.024, 20), vlXanhVan); nap.rotation.z = Math.PI / 2; nap.position.set(sx * 0.112, 0, -0.165); g.add(nap);
-    const vanh = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.006, 20), vlBuLong); vanh.rotation.z = Math.PI / 2; vanh.position.set(sx * 0.1, 0, -0.165); g.add(vanh);
+    const nap = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.024, 20), vlXanhVan); nap.rotation.z = Math.PI / 2; nap.position.x = sx * 0.112; bt.add(nap);
+    const vanh = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.006, 20), vlBuLong); vanh.rotation.z = Math.PI / 2; vanh.position.x = sx * 0.1; bt.add(vanh);
   }
+  for (const sx of [-1, 1]) { const ns = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.02, 8), vlBuLong); ns.rotation.x = Math.PI / 2; ns.position.set(sx * 0.03, 0.02, -0.04); bt.add(ns); }   // 2 cong khi
   const ct = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), vlXanhVan); ct.rotation.x = -Math.PI / 2; ct.position.z = -0.203; g.add(ct);   // nap chi thi
-  const vach = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.03, 0.004), vlTrang); vach.position.z = -0.222; g.add(vach);
+  const vach = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.004), vlTrang); vach.position.z = -0.222; g.add(vach);
   return g;
 }
 function vanCauKhiNen(x, y, z) {                   // VAN CAU DIEU KHIEN KHI NEN cho hoi vao bon (theo hinh Lucas 07/12): than cau + 2 bich, nap, gong, ty, mang khi nen, bo dinh vi
@@ -801,7 +812,7 @@ X_LAM.forEach((xL, i) => {
     const chan = ben === 0 ? Z_CHAN.slice(0, 4) : Z_CHAN.slice(4);
     const xTruc = xh - (ben === 0 ? 0.45 : 0.65);      // ong DN65 tu van xuong cum chia (2 ong lech nhau theo x)
     const zY = (chan[0] + chan[3]) / 2, zU = [(chan[0] + chan[1]) / 2, (chan[2] + chan[3]) / 2];
-    const y = Y_ONG_CHIA, yVan = Y_HEADER - 0.42;                      // yVan: tam van control
+    const y = Y_ONG_CHIA, yVan = Y_HEADER - 0.48;                      // yVan: tam van control
     // DN65: header -> van -> xuong -> chay theo z vao duoi chao -> den diem chia Y
     const vRef = { lam: i, ben };
     ongDau([[xTruc, Y_HEADER, Z_VAN], [xTruc, y, Z_VAN], [xTruc, y, zY], [xh - 0.36, y, zY]], 65, null, () => luuLuongVan(vRef));
@@ -1875,7 +1886,7 @@ let K_CHIEN = 2.5e-4;
 const SP = {};
 function moPhongChien(K, ghi) {
   const S = SPM.khoiLuongRa * 1000 * (1 - SPM.amRa - SPM.dauRa);         // g chat kho / vat
-  const W0 = S * SPM.amVao / (1 - SPM.amVao), X0 = W0 / S, v = V_XICH / 60, dt = DS_NGAP / v;
+  const mVao = S / (1 - SPM.amVao - SPM.dauVao), W0 = SPM.amVao * mVao, F0 = SPM.dauVao * mVao, X0 = W0 / S, v = V_XICH / 60, dt = DS_NGAP / v;
   const yDau = Y_DAY + CH.mucDau;
   let X = X0, tNgap = 0;
   const vung = [0, 1, 2, 3].map(() => ({ g: 0, t: 0, q: 0, eMax: 0, dai: 0, tSum: 0, n: 0 }));
@@ -1899,7 +1910,7 @@ function moPhongChien(K, ghi) {
     }
     if (ghi) { X_S[i] = X; E_S[i] = e; }
   }
-  return { S, W0, X0, X, tNgap, vung };
+  return { S, W0, F0, X0, X, tNgap, vung };
 }
 function hieuChinhK() {                                                      // chia doi de am ra = amRa (THAT) o dieu kien mac dinh
   const S = SPM.khoiLuongRa * 1000 * (1 - SPM.amRa - SPM.dauRa), Xe = SPM.khoiLuongRa * 1000 * SPM.amRa / S;
@@ -1911,18 +1922,18 @@ let E_MAX = 1;
 function tinhBuoc3() {
   const r = moPhongChien(K_CHIEN, true);
   const S = r.S, W = r.X * S, mRaRef = SPM.khoiLuongRa * 1000;
-  const heSoDau = (mRaRef * SPM.dauRa) / (r.W0 - mRaRef * SPM.amRa);      // g dau / g nuoc bay hoi (hieu chinh)
-  const F = heSoDau * (r.W0 - W), m = S + W + F;
+  const heSoDau = Math.max(0, mRaRef * SPM.dauRa - r.F0) / (r.W0 - mRaRef * SPM.amRa);   // g dau THAM THEM / g nuoc bay hoi (hieu chinh theo lipit ra - lipit vao)
+  const F = r.F0 + heSoDau * (r.W0 - W), m = S + W + F;
   const N = TT.hangPhut * CH.soChen * 60;                                    // vat/h
   const tTB = r.vung.reduce((a, v) => a + v.tSum, 0) / Math.max(1, r.vung.reduce((a, v) => a + v.n, 0));
   const qBayHoi = r.vung.reduce((a, v) => a + v.q, 0);                      // J/vat
   SPM.tMiRa = TT.tDauRa - SPM.chenhMiRa;
   const qKho = S * SPM.cpKho * (SPM.tMiRa - SPM.tMiVao), qNuoc = W * SPM.cpNuoc * (SPM.tMiRa - SPM.tMiVao);
-  const qBoSung = F * CH.cpDau * (tTB - SPM.tDauBoSung);
+  const qBoSung = (F - r.F0) * CH.cpDau * (tTB - SPM.tDauBoSung);          // chi phan dau mi hut them phai cham bu
   const kW = j => j * N / 3600 / 1000;
   Object.assign(SP, {
-    N, S, W0: r.W0, W, F, m, am: W / m, dau: F / m, tNgap: r.tNgap, tTB,
-    bayHoi: (r.W0 - W) * N / 1000, dauTheo: F * N / 1000,                    // kg/h
+    N, S, W0: r.W0, F0: r.F0, W, F, m, am: W / m, dau: F / m, tNgap: r.tNgap, tTB,
+    bayHoi: (r.W0 - W) * N / 1000, dauTheo: (F - r.F0) * N / 1000,                    // kg/h
     qBayHoi: kW(qBayHoi), qKho: kW(qKho + qNuoc), qBoSung: kW(qBoSung),
     vung: r.vung.map(v => ({ ...v, kgh: v.g * N / 1000, kW: kW(v.q), tTB: v.n ? v.tSum / v.n : NaN }))
   });
@@ -1930,7 +1941,7 @@ function tinhBuoc3() {
   // Du bao hoi khi co hang = hoi ly thuyet cho san pham + hoi khi chay khong tai (ton that nen da do duoc)
   const hfgBon = noiSuy(BANG_HFG, CH.apHoiVaoBon + 1.01325);
   SP.hoiLT = SP.qSanPham * 3600 / hfgBon;
-  SP.hoiKT = (CH.hoiKhongTai[0] + CH.hoiKhongTai[1]) / 2;
+  SP.hoiKT = TT.hoiKT;
   SP.qKT = SP.hoiKT * hfgBon / 3600;
   SP.hoiDuBao = SP.hoiLT + SP.hoiKT;
   // Luu luong hoi TU TINH (Lucas 07/12): = hoi ly thuyet cho san pham + hoi khong tai -> doi thong so nao thi hoi nhay theo
@@ -2392,6 +2403,7 @@ document.getElementById('zHome').addEventListener('click', () => datCamera('tong
    16. GIAO DIEN + HUD
    ===================================================================== */
 const TT = {
+  hoiKT: (CH.hoiKhongTai[0] + CH.hoiKhongTai[1]) / 2, qTuTinh: true,
   luuLuong: CH.bom.qMacDinh, doTrong: CH.macDinh.doTrong, tua: 1, hangPhut: CH.hangPhut, hienSoi: true, hoi: (CH.luuLuongHoi[0] + CH.luuLuongHoi[1]) / 2, tDauRa: CH.tDauRaBon, tgXit: 0, hienHat: true, hienNhan: true, dungLai: false,
   catTruc: '', catViTri: { x: X_CAT_MAU, y: Y_DAY + 0.03, z: -0.3 }, catDao: false, latMong: false, dayLat: 0.06, chonDiem: false, nhayZoom: 1,
   camHienTai: 'tongQuan'
@@ -2431,8 +2443,7 @@ const lamMoiUI = [
   ...CH.lam.flatMap((l, i) => [0, 1].map(b => ganThanhTruot(`sVan${i}${b}`, `vVan${i}${b}`, () => l.van[b], v => { l.van[b] = v; capNhatNhanVan(); capNhatHud(); }, v => `${so(v, 0)} %`))),
   ganThanhTruot('sMucDau', 'vMucDau', () => CH.mucDau * 1000, v => { CH.mucDau = v / 1000; xayDau(); capNhatNgap(); tinhBuoc3(); capNhatHud(); veBang3(); }, v => `${so(v, 0)} mm`, 1, 0),
   ganThanhTruot('sTua', 'vTua', () => TT.tua, v => { TT.tua = v; }, v => `${so(v, 1)}×`, 1, 1),
-  ganThanhTruot('sTDauRa', 'vTDauRa', () => TT.tDauRa, v => { TT.tDauRa = v; tinhBuoc3(); capNhatHud(); veBang3(); }, v => `${so(v, 1)} °C`, 1, 1),
-  ganThanhTruot('sLuuLuong', 'vLuuLuong', () => TT.luuLuong, v => { TT.luuLuong = v; capNhatNhanVan(); capNhatHud(); }, v => `${so(v, 0)} m³/h`, 1, 0),
+  ganThanhTruot('sLuuLuong', 'vLuuLuong', () => TT.luuLuong, v => { TT.qTuTinh = false; $('cQTuTinh').checked = false; TT.luuLuong = v; capNhatNhanVan(); capNhatHud(); }, v => `${so(v, 0)} m³/h${TT.qTuTinh ? ' · tự tính' : ''}`, 1, 0),
   ganThanhTruot('sTrong', 'vTrong', () => TT.doTrong, v => { TT.doTrong = v; apDungDoTrong(v); }, v => `${so(v * 100, 0)} %`, 100, 0)
 ];
 function luuLuongVan(v) { return TT.luuLuong * CH.lam[v.lam].van[v.ben] / Math.max(1e-6, tongMoVan()); }
@@ -2452,8 +2463,39 @@ $('cSoi').addEventListener('change', e => { TT.hienSoi = e.target.checked; for (
 $('cXich').addEventListener('change', e => { for (const m of [chen, thanhHang, miKhoi, tamNap]) m.visible = e.target.checked; });
 $('btnMucKhop').addEventListener('click', () => { tinhKetQua(); if (KQ.hKhop > 0) { CH.mucDau = Math.min(KQ.hKhop, 0.2); xayDau(); capNhatNgap(); tinhBuoc3(); lamMoiUI.forEach(f => f()); capNhatHud(); veBang3(); } });
 // ---------- Bang duong cong chien (buoc 3) ----------
-function datTocDo(h) { TT.hangPhut = h; V_XICH = h * CH.buocHang; NANG_SUAT = h * CH.soChen * 60; tinhBuoc3(); capNhatHud(); veBang3(); }
+function datTocDo(h) { TT.hangPhut = h; V_XICH = h * CH.buocHang; NANG_SUAT = h * CH.soChen * 60; tinhBuoc3(); capNhatHud(); veBang3(); if (typeof veThongSo === 'function') veThongSo(); }
 $('btnBang3').addEventListener('click', () => { $('bangSoLieu').classList.toggle('an'); veBang3(); });
+// ---- Bang THONG SO VAN HANH (Lucas 07/12): sua truc tiep, Enter / roi o -> tinh lai toan bo (hoi, luu luong bom, duong cong chien, HUD) ----
+const DS_TS = [
+  { ten: 'Tốc độ dao', dv: 'nhát/ph', lay: () => TT.hangPhut, dat: v => { TT.hangPhut = v; V_XICH = v * CH.buocHang; NANG_SUAT = v * CH.soChen * 60; }, min: 30, max: 90, b: 1 },
+  { ten: 'Khối lượng vắt ra', dv: 'g', lay: () => SPM.khoiLuongRa * 1000, dat: v => { SPM.khoiLuongRa = v / 1000; }, min: 30, max: 150, b: 0.5 },
+  { ten: 'Ẩm trước chiên', dv: '%', lay: () => SPM.amVao * 100, dat: v => { SPM.amVao = v / 100; }, min: 25, max: 60, b: 0.5 },
+  { ten: 'Lipit đầu vào', dv: '%', lay: () => SPM.dauVao * 100, dat: v => { SPM.dauVao = v / 100; }, min: 0, max: 20, b: 0.1 },
+  { ten: 'Lipit đầu ra', dv: '%', lay: () => SPM.dauRa * 100, dat: v => { SPM.dauRa = v / 100; }, min: 5, max: 30, b: 0.1 },
+  { ten: 'Ẩm sau chiên đo → hiệu chỉnh', dv: '%', lay: () => SPM.amRa * 100, dat: v => { SPM.amRa = v / 100; hieuChinhK(); }, min: 0.5, max: 10, b: 0.05 },
+  { ten: 'Nhiệt độ mì vào', dv: '°C', lay: () => SPM.tMiVao, dat: v => { SPM.tMiVao = v; }, min: 20, max: 90, b: 1 },
+  { ten: 'Hơi chạy không tải', dv: 'kg/h', lay: () => TT.hoiKT, dat: v => { TT.hoiKT = v; }, min: 0, max: 1500, b: 5 },
+  { ten: 'Dầu trước bồn TĐN', dv: '°C', lay: () => CH.tDauVaoBon, dat: v => { CH.tDauVaoBon = Math.min(v, TT.tDauRa - 1); }, min: 100, max: 180, b: 0.5 },
+  { ten: 'Dầu sau bồn TĐN', dv: '°C', lay: () => TT.tDauRa, dat: v => { TT.tDauRa = Math.max(v, CH.tDauVaoBon + 1); }, min: 120, max: 190, b: 0.5 },
+  { ten: 'Áp hơi trước van control', dv: 'barg', lay: () => CH.apHoiTong, dat: v => { CH.apHoiTong = Math.max(v, CH.apHoiVaoBon); }, min: 3, max: 16, b: 0.1 },
+  { ten: 'Áp hơi sau van control (vào bồn)', dv: 'barg', lay: () => CH.apHoiVaoBon, dat: v => { CH.apHoiVaoBon = Math.min(v, CH.apHoiTong); }, min: 1, max: 12, b: 0.1 }
+];
+$('luoiTS').innerHTML = DS_TS.map((t, i) => `<label>${t.ten}<span class="hang"><input type="number" data-i="${i}" min="${t.min}" max="${t.max}" step="${t.b}"><small>${t.dv}</small></span></label>`).join('');
+function veThongSo() {
+  $('luoiTS').querySelectorAll('input').forEach(o => { if (document.activeElement !== o) o.value = +DS_TS[o.dataset.i].lay().toFixed(2); });
+}
+function tinhLaiTatCa() {
+  tinhBuoc3(); capNhatHud(); capNhatNhanVan(); veBang3(); veThongSo(); lamMoiUI.forEach(f => f());
+  datKim(kimHoiTong, CH.apHoiTong / 16); datKim(kimHoiBon, CH.apHoiVaoBon / 16);
+}
+$('luoiTS').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
+$('luoiTS').addEventListener('change', e => {
+  const t = DS_TS[e.target.dataset.i]; if (!t) return;
+  const v = Number(e.target.value);
+  if (e.target.value.trim() !== '' && isFinite(v)) t.dat(Math.min(t.max, Math.max(t.min, v)));
+  tinhLaiTatCa();
+});
+$('cQTuTinh').addEventListener('change', e => { TT.qTuTinh = e.target.checked; tinhLaiTatCa(); });
 $('btnDongBang').addEventListener('click', () => $('bangSoLieu').classList.add('an'));
 for (const [id, lay, dat, min, max] of [
   ['nHangPhut', () => TT.hangPhut, v => datTocDo(v), 40, 80],
@@ -2489,10 +2531,10 @@ function veBang3() {
   for (const [x, s, i] of mau) { const e = E_S[i] / E_MAX; if (e > 0) g.fillRect(X(x) - 1, t + h * (1 - e * 0.9), 2.2, h * e * 0.9); }
   const yAm = v => t + h * (1 - v / 45), yT = v => t + h * (180 - v) / 80;
   const ve = (mauNet, f) => { g.strokeStyle = mauNet; g.lineWidth = 2; g.beginPath(); let d = 0; for (const [x, s, i] of mau) { const y = f(x, i); d++ ? g.lineTo(X(x), y) : g.moveTo(X(x), y); } g.stroke(); g.lineWidth = 1; };
-  const S = SP.S, heSo = SP.F / Math.max(1e-6, SP.W0 - SP.W);
+  const S = SP.S, heSo = SP.heSoDau;
   ve('#ff6b5b', x => yT(tDauTai(x)));
-  ve('#4fb3ff', (x, i) => { const Wg = X_S[i] * S, F = heSo * (SP.W0 - Wg); return yAm(Wg / (S + Wg + F) * 100); });
-  ve('#ffb347', (x, i) => { const Wg = X_S[i] * S, F = heSo * (SP.W0 - Wg); return yAm(F / (S + Wg + F) * 100); });
+  ve('#4fb3ff', (x, i) => { const Wg = X_S[i] * S, F = SP.F0 + heSo * (SP.W0 - Wg); return yAm(Wg / (S + Wg + F) * 100); });
+  ve('#ffb347', (x, i) => { const Wg = X_S[i] * S, F = SP.F0 + heSo * (SP.W0 - Wg); return yAm(F / (S + Wg + F) * 100); });
   g.fillStyle = '#4fb3ff'; g.fillText('Ẩm (%)', l + 6, t + h + 18 - 4);
   g.fillStyle = '#ffb347'; g.fillText('Dầu (%)', l + 70, t + h + 18 - 4);
   g.fillStyle = '#ff6b5b'; g.fillText('T dầu (°C, phải)', l + 140, t + h + 18 - 4);
@@ -2508,6 +2550,7 @@ function veBang3() {
   htm += `<tr><td class="trai" colspan="10">Vắt ra: <b>${so(SP.m, 1)} g</b> · ẩm <b>${so(SP.am * 100, 2)} %</b> · dầu <b>${so(SP.dau * 100, 1)} %</b> &nbsp;|&nbsp; Nhiệt: bay hơi ${so(SP.qBayHoi, 0)} + gia nhiệt mì ${so(SP.qKho, 0)} + dầu bổ sung ${so(SP.qBoSung, 0)} = <b>${so(SP.qSanPham, 0)} kW</b>; hơi cấp ${so(SP.qHoi, 0)} kW → tổn thất (vỏ, ống, chụp hút, khói) <b>${so(SP.tonThat, 0)} kW (${so(SP.tonThat / SP.qHoi * 100, 0)} %)</b> &nbsp;|&nbsp; Dầu theo sp ${so(SP.dauTheo, 0)} kg/h → thay mới dầu sau ${so(SP.turnover, 1)} h</td></tr>`;
   $('bangVung').innerHTML = htm;
   $('nHangPhut').value = TT.hangPhut; $('nTMiVao').value = SPM.tMiVao; $('nAmVao').value = SPM.amVao * 100;
+  if (document.getElementById('luoiTS') && typeof veThongSo === 'function') veThongSo();
   $('txtCongThuc').innerHTML = `dX/dt = −K·(T<sub>dầu</sub> − ${SPM.tSoi})·min(1, X/X<sub>c</sub>), X<sub>c</sub> = ${SPM.Xc}, K = ${K_CHIEN.toExponential(2)} (hiệu chỉnh để ẩm ra ${so(SPM.amRa * 100, 1)} % ở điều kiện HMI) · dầu ngấm tỷ lệ nước bay hơi`;
 }
 function datCatDoc(b) { TT.catDoc = b; nhomMatTruoc.visible = !b; nhomChupTruoc.visible = !b; }
@@ -2576,6 +2619,8 @@ function tinhKetQua() {
   // Bon trao doi nhiet (hoi ngung trong tam): Q = m_hoi * h_fg ; dT dau = Q / (m_dau * cp) ; LMTD voi hoi ngung o T bao hoa ; U = Q / (A * LMTD)
   const B = {};
   B.q = TT.hoi * KQ.hfg / 3600;                                                          // kW
+  KQ.qDauSuy = B.q / (CH.cpDau * Math.max(0.1, TT.tDauRa - CH.tDauVaoBon)) / CH.rhoDau * 3600;
+  if (TT.qTuTinh) TT.luuLuong = Math.min(400, Math.max(30, KQ.qDauSuy));                // luu luong bom tu tinh tu nhiet hoi + dT dau (T truoc / sau bon)
   B.mDau = TT.luuLuong / 3600 * CH.rhoDau;                                               // kg/s
   B.dT = B.q / (B.mDau * CH.cpDau);
   B.tRa = TT.tDauRa; B.tVao = B.tRa - B.dT;
@@ -2585,7 +2630,6 @@ function tinhKetQua() {
   B.U = B.q * 1000 / (CH.dienTichTDN * B.lmtd);                                         // W/m2.K
   KQ.bon = B;
   // Luu luong dau tuan hoan SUY RA tu nhiet hoi + dT dau THAT (vao 150 / ra 170) - bom chua co dong ho
-  KQ.qDauSuy = B.q / (CH.cpDau * Math.max(0.1, TT.tDauRa - CH.tDauVaoBon)) / CH.rhoDau * 3600;
   // Kenh dau xoan: v = Q / (cao . khe) ; Dh ~ 2.khe ; Blasius f = 0,316.Re^-0,25 ; dP = f.(L/Dh).rho.v^2/2
   const vX = TT.luuLuong / 3600 / (BTD.caoXoan * BTD.kheDau), dh = 2 * BTD.kheDau * BTD.caoXoan / (BTD.kheDau + BTD.caoXoan);
   const reX = CH.rhoDau * vX * dh / CH.muDau, fX = 0.316 * Math.pow(reX, -0.25);
@@ -2621,7 +2665,7 @@ function capNhatHud() {
     hang('Bồn TĐN + bơm + bồn lọc', u(`${so(KQ.vTdnBom, 2)} m³ ≈ ${so(KQ.mTdnBom, 2)} t`)) +
     hang(`Còn lại so với ${so(CH.khoiLuongDauHeThong / 1000, 1)} t`, `<b class="${KQ.mConLai > 0.3 ? 'canhBao' : ''}">${so(KQ.mConLai, 2)} t</b>`) +
     hang('Mức dầu để đủ 3,8 t (tính)', `<b>${mm(KQ.hKhop)} mm</b>`) +
-    hang('Bơm tuần hoàn (đang đặt)', `${so(TT.luuLuong, 0)} m³/h · <span class="uocLuong">giả định</span>`, true) +
+    hang(`Bơm tuần hoàn (${TT.qTuTinh ? 'tự tính' : 'đặt tay'})`, `${so(TT.luuLuong, 0)} m³/h${TT.qTuTinh ? '' : ' · <span class="uocLuong">giả định</span>'}`, true) +
     hang(`→ Lưu lượng dầu suy ra từ hơi + ΔT thật (${so(CH.tDauVaoBon, 0)} → ${so(TT.tDauRa, 0)} °C)`, `<b>${so(KQ.qDauSuy, 0)} m³/h</b>`) +
     hang('Vận tốc trong DN200', `${so(KQ.vDN200, 2)} m/s`) +
     hang(`Hơi ${CH.apHoiTong} barg → ${so(CH.apHoiVaoBon, 1)} barg vào bồn`, `T bão hòa ${so(KQ.tSatTong, 1)} → <b>${so(KQ.tSatBon, 1)} °C</b>`) +
@@ -2639,7 +2683,7 @@ function capNhatHud() {
     hang('<b>BƯỚC 3 · vắt ra (mô hình)</b>', `<b>${so(SP.m, 1)} g · ẩm ${so(SP.am * 100, 2)} % · dầu ${so(SP.dau * 100, 1)} %</b>`, true) +
     hang('Nước bay hơi · dầu theo sản phẩm', `${so(SP.bayHoi, 0)} · ${so(SP.dauTheo, 0)} kg/h`) +
     hang('Nhiệt cho sản phẩm / hơi cấp → tổn thất', `${so(SP.qSanPham, 0)} / ${so(SP.qHoi, 0)} kW → <b>${so(SP.tonThat / SP.qHoi * 100, 0)} %</b>`) +
-    hang(`Hơi chạy không tải (THAT ${CH.hoiKhongTai.join('–')}) → tổn thất nền`, `${so(SP.hoiKT, 0)} kg/h ≈ ${so(SP.qKT, 0)} kW`) +
+    hang(`Hơi chạy không tải (THAT ${CH.hoiKhongTai.join('–')}, đang nhập ${so(TT.hoiKT, 0)}) → tổn thất nền`, `${so(SP.hoiKT, 0)} kg/h ≈ ${so(SP.qKT, 0)} kW`) +
     hang('Hơi dự báo = lý thuyết sản phẩm + không tải', `${so(SP.hoiLT, 0)} + ${so(SP.hoiKT, 0)} = <b>${so(SP.hoiDuBao, 0)} kg/h</b>`) +
     hang(`→ So với hơi đo thực tế (THAT ${CH.luuLuongHoi.map(v => v.toLocaleString('vi-VN')).join('–')})`, `${so((CH.luuLuongHoi[0] - TT.hoi) / TT.hoi * 100, 0)} … ${so((CH.luuLuongHoi[1] - TT.hoi) / TT.hoi * 100, 0)} %`) +
     hang('Sôi theo lam 1 · 2 · 3 · 4 (mô hình)', SP.vung.map(v => v.soi).join(' · ')) +
@@ -2785,7 +2829,7 @@ function capNhatTheoDoi(dt) {
   THEO.P = P;
   demTheo += dt; if (demTheo < 0.15) return; demTheo = 0;
   const i = Math.min(NS_NGAP, Math.max(0, Math.round(s / DS_NGAP))), yDau = Y_DAY + CH.mucDau;
-  const X = amTai(s), W = X * SP.S, F = SP.heSoDau * Math.max(0, SP.W0 - W), m = SP.S + W + F;
+  const X = amTai(s), W = X * SP.S, F = SP.F0 + SP.heSoDau * Math.max(0, SP.W0 - W), m = SP.S + W + F;
   const coMi = s >= S_PHEU && s < S_DO, ngap = coMi && p.x > 0 && p.x < L && p.y + CH.caoChen / 2 < yDau;
   const tNgap = NGAP[i] / (V_XICH / 60), e = eTai(s);
   let tt;
@@ -2794,7 +2838,7 @@ function capNhatTheoDoi(dt) {
   else if (!ngap && tNgap < 1) tt = 'Đã có mì · xịt khí sửa mì · đang xuống chảo';
   else if (ngap) tt = `Đang chiên · ${CH.lam[vungCua(p.x)].ten} · ${e > 0 ? SP.vung[vungCua(p.x)].soi : 'đang gia nhiệt'}`;
   else tt = 'Đã lên khỏi dầu · ráo dầu, ra đầu chảo';
-  const amVao = SP.W0 / (SP.S + SP.W0), amWb = coMi || s >= S_DO ? W / m : amVao;
+  const amVao = SP.W0 / (SP.S + SP.W0 + SP.F0), amWb = coMi || s >= S_DO ? W / m : amVao;
   $('tdTrangThai').textContent = tt;
   $('tdThanh').style.width = `${Math.round(100 * Math.min(1, Math.max(0, (amVao - amWb) / (amVao - SP.am))))}%`;
   const h = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
@@ -2802,8 +2846,8 @@ function capNhatTheoDoi(dt) {
     h('Vị trí x · thời gian đã ngập dầu', `${so(p.x, 2)} m · <b>${so(tNgap, 0)} s</b> / ${so(SP.tNgap, 0)} s`) +
     h('Nhiệt độ dầu tại chỗ', ngap ? `<b>${so(tDauTai(p.x), 1)} °C</b>` : '–') +
     h('Ẩm (cơ sở ướt)', `<b>${so(100 * amWb, 1)} %</b> <small>(vào ${so(100 * amVao, 0)} % → ra ${so(100 * SP.am, 1)} %)</small>`) +
-    h('Dầu đã ngấm', `${so(100 * (coMi || s >= S_DO ? F / m : 0), 1)} %`) +
-    h('Khối lượng vắt', `${so(coMi || s >= S_DO ? m : SP.S + SP.W0, 1)} g`) +
+    h('Dầu đã ngấm', `${so(100 * (coMi || s >= S_DO ? F / m : SP.F0 / (SP.S + SP.W0 + SP.F0)), 1)} %`) +
+    h('Khối lượng vắt', `${so(coMi || s >= S_DO ? m : SP.S + SP.W0 + SP.F0, 1)} g`) +
     h('Tốc độ bay hơi (1 vắt)', ngap ? `<b>${so(e, 2)} g/s</b>` : '–');
   if (s > S_DO + 1.2 && s < S_DO + 1.3) tatTheoDoi();
 }
