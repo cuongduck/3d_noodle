@@ -44,6 +44,7 @@ dong = [
     ('(3) Mỗi kg hơi ngưng tụ ở áp vào bồn cho q = h_fg(p) (+ phần quá lạnh nước ngưng nếu có). Hơi lý thuyết tối thiểu = Q_sp / q.', ''),
     ('(4) Hiệu suất = Q_sp / Q_hơi đo. Phần chênh = thất thoát: thép xích + chén + nắp nóng lên rồi nguội ở nhánh hồi, tỏa nhiệt bề mặt, mặt dầu thoáng, không khí bị hút qua chụp/ống khói, hơi xì qua bẫy/bypass, sai số đồng hồ.', ''),
     ('(5) Phía dầu: Q_hơi = m_dầu × cp × (T dầu ra bồn − T dầu vào bồn) → suy ra lưu lượng dầu tuần hoàn thật (bơm chưa có đồng hồ lưu lượng).', ''),
+    ('(5b) Hơi qua van control bị tiết lưu (enthalpy không đổi) nên hơi vào bồn hơi quá nhiệt: mỗi kg hơi nhả q = h_g(áp tổng) − h_f(áp bồn). Áp tổng ảnh hưởng chính ở khả năng cấp: Kv cần, độ mở van, áp tổng tối thiểu (mục I + sheet VanHoi, công thức Spirax Sarco).', ''),
     ('(6) Bồn xoắn: kiểm tra hình học (dài tấm, Ø bó tấm), vận tốc / trở lực kênh dầu, LMTD và hệ số truyền nhiệt U cần có, chênh nhiệt đầu ra (T bão hòa − T dầu ra).', ''),
     ('', ''),
     ('GIỚI HẠN', 'nh'),
@@ -62,19 +63,24 @@ for i, (t, k) in enumerate(dong, start=1):
 bh = wb.create_sheet('BangHoi')
 bh['A1'] = 'BẢNG HƠI BÃO HÒA THEO ÁP SUẤT TUYỆT ĐỐI'; bh['A1'].font = fTieuDe; bh['A1'].fill = nenNavy
 bh.merge_cells('A1:D1')
-for j, t in enumerate(['p tuyệt đối (bar abs)', 'T bão hòa (°C)', 'h_fg nhiệt hóa hơi (kJ/kg)', 'Ghi chú'], start=1):
+for j, t in enumerate(['p tuyệt đối (bar abs)', 'T bão hòa (°C)', 'h_f nước bão hòa (kJ/kg)', 'h_g hơi bão hòa (kJ/kg)', 'h_fg = h_g − h_f (kJ/kg)', 'Ghi chú'], start=1):
     c = bh.cell(row=2, column=j, value=t); c.font = fNhom; c.fill = nenDenim; c.alignment = giua; c.border = vien
-BANG = [(1, 99.61, 2257.5), (2, 120.21, 2201.6), (3, 133.52, 2163.5), (4, 143.61, 2133.4), (5, 151.83, 2107.4),
-        (6, 158.83, 2085.8), (7, 164.95, 2064.9), (8, 170.41, 2047.7), (9, 175.35, 2031.1), (10, 179.88, 2014.6), (12, 187.96, 1985.4)]
-for i, (p, t, h) in enumerate(BANG, start=3):
-    for j, v in enumerate((p, t, h), start=1):
+# Tinh bang thu vien iapws (IAPWS-IF97), 07/12/2026
+BANG = [(1, 99.61, 417.4, 2674.9), (2, 120.21, 504.7, 2706.2), (3, 133.53, 561.5, 2724.9), (4, 143.61, 604.7, 2738.1), (5, 151.84, 640.2, 2748.1),
+        (6, 158.83, 670.5, 2756.1), (7, 164.95, 697.1, 2762.7), (8, 170.41, 721.0, 2768.3), (9, 175.36, 742.7, 2773.0), (10, 179.89, 762.7, 2777.1),
+        (11, 184.07, 781.2, 2780.7), (12, 187.96, 798.5, 2783.8), (13, 191.61, 814.8, 2786.5), (14, 195.05, 830.1, 2788.9), (15, 198.30, 844.7, 2791.0),
+        (16, 201.38, 858.6, 2792.9), (17, 204.31, 871.9, 2794.5), (18, 207.12, 884.6, 2796.0)]
+for i, row in enumerate(BANG, start=3):
+    for j, v in enumerate(row, start=1):
         c = bh.cell(row=i, column=j, value=v); c.font = fThuong; c.border = vien; c.alignment = giua
         c.number_format = '0.00' if j < 3 else '0.0'
+    c = bh.cell(row=i, column=5, value=f'=D{i}-C{i}'); c.font = fThuong; c.border = vien; c.alignment = giua; c.number_format = '0.0'
 BH0, BH1 = 3, 2 + len(BANG)
-bh.cell(row=3, column=4, value='Nguồn: bảng hơi bão hòa theo áp suất (IAPWS-IF97, dạng bảng trong giáo trình nhiệt động Çengel & Boles). Cùng bảng dùng trong mô hình 3D.').font = fGhi
-bh.cell(row=4, column=4, value='Nội suy tuyến tính giữa 2 dòng; ngoài khoảng 1–12 bar abs thì lấy dòng biên.').font = fGhi
-for col, w in zip('ABCD', (20, 16, 24, 70)): bh.column_dimensions[col].width = w
-P_COL, T_COL, H_COL = f'BangHoi!$A${BH0}:$A${BH1}', f'BangHoi!$B${BH0}:$B${BH1}', f'BangHoi!$C${BH0}:$C${BH1}'
+bh.cell(row=3, column=6, value='Nguồn: tính bằng thư viện iapws (chuẩn IAPWS-IF97), khớp bảng hơi trong giáo trình nhiệt động.').font = fGhi
+bh.cell(row=4, column=6, value='Nội suy tuyến tính giữa 2 dòng; ngoài khoảng 1–18 bar abs thì lấy dòng biên.').font = fGhi
+for col, w in zip('ABCDEF', (18, 14, 20, 20, 20, 70)): bh.column_dimensions[col].width = w
+P_COL, T_COL = f'BangHoi!$A${BH0}:$A${BH1}', f'BangHoi!$B${BH0}:$B${BH1}'
+HF_COL, HG_COL = f'BangHoi!$C${BH0}:$C${BH1}', f'BangHoi!$D${BH0}:$D${BH1}'
 
 def noiSuy(pRef, cot):
     # noi suy tuyen tinh theo p (bar abs); khoa bien
@@ -122,6 +128,11 @@ NHAP = [
     ('mHoiKT', 'Lưu lượng hơi khi chạy KHÔNG TẢI (xích + chén chạy, không có mì)', 375, 'kg/h', 'THAT', '350–400 kg/h · = tổn thất nền đo được'),
     ('pHoi', 'Áp hơi vào bồn (sau van điều khiển, đồng hồ)', 7.5, 'barg', 'THAT', '7–8 barg'),
     ('pHoiTong', 'Áp hơi tổng (trước van điều khiển)', 12, 'barg', 'THAT', ''),
+    ('cpQuaNhiet', 'Nhiệt dung riêng hơi quá nhiệt gần bão hòa', 2.6, 'kJ/kg·K', 'THAM KHAO', 'Ước từ IAPWS ở 8–13 bar; chỉ dùng tính T hơi sau van'),
+    ('kvs', 'Kvs van control hơi (nhãn / catalogue)', 0, 'm³/h', 'CHUA CO', '0 = chưa có → chưa tính % mở van'),
+    ('dnVan', 'Cỡ van control hơi', 0, 'DN', 'CHUA CO', 'Chỉ để ghi'),
+    ('dacTinh', 'Đặc tính van: 1 = tỷ lệ phần trăm (equal %), 0 = tuyến tính', 1, '', 'GIA DINH', 'Van cầu điều khiển hơi thường là equal %'),
+    ('rDai', 'Dải điều chỉnh R của van (equal %)', 50, '', 'GIA DINH', 'Thường 30–50'),
     ('pKq', 'Áp khí quyển', 1.01325, 'bar', 'THAM KHAO', ''),
     ('quaLanh', 'Độ quá lạnh nước ngưng ra bẫy hơi', 0, '°C', 'GIA DINH', '0 = nước ngưng ra ở T bão hòa (bẫy phao)'),
     ('D. BỒN TRAO ĐỔI NHIỆT XOẮN ỐC',),
@@ -152,6 +163,8 @@ NHAP = [
     ('F. NGƯỠNG ĐÁNH GIÁ (tham khảo, Claude đặt – chỉnh theo kinh nghiệm)',),
     ('hsCao', 'Hiệu suất trên mức này → nghi đồng hồ hơi đo thiếu', 0.90, '%', 'GIA DINH', ''),
     ('hsThap', 'Hiệu suất dưới mức này → thất thoát cao, cần soi', 0.70, '%', 'GIA DINH', ''),
+    ('moCao', 'Van control hơi mở trên mức này → sát giới hạn', 0.90, '%', 'GIA DINH', ''),
+    ('moThap', 'Van control hơi mở dưới mức này → van có thể quá lớn', 0.20, '%', 'GIA DINH', ''),
 ]
 O = {}
 r = 3
@@ -208,8 +221,14 @@ TINH = [
     ('D. HƠI: LÝ THUYẾT vs ĐO',),
     ('pAbs', 'Áp hơi vào bồn (tuyệt đối)', lambda: f'={n("pHoi")}+{n("pKq")}', 'bar abs', 'barg + áp khí quyển', '0.00'),
     ('tSat', 'T bão hòa hơi vào bồn', lambda: noiSuy(k('pAbs'), T_COL), '°C', 'Nội suy BangHoi', '0.0'),
-    ('hfg', 'h_fg ở áp vào bồn', lambda: noiSuy(k('pAbs'), H_COL), 'kJ/kg', 'Nội suy BangHoi', '#,##0.0'),
-    ('qKg', 'Nhiệt mỗi kg hơi cho dầu', lambda: f'={k("hfg")}+{n("cpNuoc")}*{n("quaLanh")}', 'kJ/kg', 'h_fg + cp nước × độ quá lạnh nước ngưng', '#,##0.0'),
+    ('pTongAbs', 'Áp hơi tổng trước van (tuyệt đối)', lambda: f'={n("pHoiTong")}+{n("pKq")}', 'bar abs', '', '0.00'),
+    ('hgTong', 'h_g hơi bão hòa trước van', lambda: noiSuy(k('pTongAbs'), HG_COL), 'kJ/kg', 'Nội suy BangHoi', '#,##0.0'),
+    ('hgBon', 'h_g hơi bão hòa ở áp bồn', lambda: noiSuy(k('pAbs'), HG_COL), 'kJ/kg', 'Nội suy BangHoi', '#,##0.0'),
+    ('hfBon', 'h_f nước ngưng bão hòa ở áp bồn', lambda: noiSuy(k('pAbs'), HF_COL), 'kJ/kg', 'Nội suy BangHoi', '#,##0.0'),
+    ('hfg', 'h_fg ở áp bồn (tham khảo)', lambda: f'={k("hgBon")}-{k("hfBon")}', 'kJ/kg', 'h_g − h_f ở áp bồn (cách tính cũ, bỏ qua quá nhiệt)', '#,##0.0'),
+    ('tSauVan', 'Nhiệt độ hơi sau van (quá nhiệt do tiết lưu)', lambda: f'={k("tSat")}+MAX(0,{k("hgTong")}-{k("hgBon")})/{n("cpQuaNhiet")}', '°C', 'T bão hòa + (h_g tổng − h_g bồn) / cp hơi quá nhiệt', '0.0'),
+    ('qKg', 'Nhiệt mỗi kg hơi nhả cho dầu', lambda: f'={k("hgTong")}-{k("hfBon")}+{n("cpNuoc")}*{n("quaLanh")}', 'kJ/kg', 'h_g(áp tổng) − h_f(áp bồn) + cp × quá lạnh · qua van tiết lưu enthalpy không đổi', '#,##0.0'),
+    ('qKgCu', 'Chênh so với cách tính cũ (chỉ h_fg)', lambda: f'={k("qKg")}/{k("hfg")}-1', '%', 'Phần quá nhiệt sau van bị bỏ qua trước đây', '0.0%'),
     ('hoiLT', 'HƠI LÝ THUYẾT TỐI THIỂU (không thất thoát)', lambda: f'={k("qSP")}*3600/{k("qKg")}', 'kg/h', 'Q_sp × 3600 / q mỗi kg hơi', '#,##0'),
     ('qHoi', 'Nhiệt cấp từ hơi đo', lambda: f'={n("mHoi")}*{k("qKg")}/3600', 'kW', 'm_hơi đo × q / 3600', '#,##0'),
     ('hieuSuat', 'Hiệu suất nhiệt', lambda: f'={k("qSP")}/{k("qHoi")}', '%', 'Q_sp / Q_hơi', '0.0%'),
@@ -256,6 +275,14 @@ TINH = [
     ('tgKhoiDong', 'Thời gian khởi động tối thiểu ở hơi cao nhất', lambda: f'={k("eKhoiDong")}/({n("mHoiMax")}*{k("qKg")}/3600)*60', 'phút', 'Lý thuyết, chưa trừ tỏa nhiệt → thực tế lâu hơn', '0'),
     ('tutNhiet', 'Tốc độ tụt nhiệt dầu nếu mất hơi khi đang chạy hàng', lambda: f'=({k("qSP")}+{k("ttTong")})/({n("mDauHT")}*{n("cpDau")})*60', '°C/phút', '(Q_sp + thất thoát) / (m_dầu × cp)', '0.0'),
     ('turnover', 'Thời gian thay mới hết 1 lượt dầu (turnover)', lambda: f'={n("mDauHT")}/{k("dauTheo")}', 'giờ', 'Dầu ít hơn → turnover nhanh → dầu tươi hơn', '0.0'),
+    ('I. VAN CONTROL HƠI (công thức Spirax Sarco cho hơi bão hòa)',),
+    ('chiP', 'Tỷ số giảm áp χ = (P1 − P2) / P1', lambda: f'=({k("pTongAbs")}-{k("pAbs")})/{k("pTongAbs")}', '', 'P1 = áp tổng, P2 = áp bồn (tuyệt đối) · χ ≥ 0,42 là dòng tới hạn', '0.000'),
+    ('heSoKv', 'Hệ số √(1 − 5,67 × (0,42 − χ)²)', lambda: f'=SQRT(1-5.67*(0.42-MIN({k("chiP")},0.42))^2)', '', 'Bằng 1 khi dòng tới hạn', '0.000'),
+    ('kvCan', 'Kv cần ở hơi đo', lambda: f'={n("mHoi")}/(12*{k("pTongAbs")}*{k("heSoKv")})', 'm³/h', 'ṁ = 12 × Kv × P1 × hệ số → Kv = ṁ / (12 × P1 × hệ số)', '0.00'),
+    ('kvCanDuBao', 'Kv cần ở hơi dự báo (lý thuyết + không tải)', lambda: f'={k("hoiDuBao")}/(12*{k("pTongAbs")}*{k("heSoKv")})', 'm³/h', '', '0.00'),
+    ('moVan', 'Độ mở van control hơi (hơi đo)', lambda: f'=IF({n("kvs")}>0,MAX(0,MIN(1.2,IF({n("dacTinh")}=1,1+LN({k("kvCan")}/{n("kvs")})/LN({n("rDai")}),{k("kvCan")}/{n("kvs")}))),"nhập Kvs")', '%', 'equal %: 1 + ln(Kv/Kvs)/ln R · tuyến tính: Kv/Kvs · > 100 % = van không đủ', '0.0%'),
+    ('hoiMax', 'Hơi tối đa khi van mở 100 %', lambda: f'=IF({n("kvs")}>0,12*{n("kvs")}*{k("pTongAbs")}*{k("heSoKv")},"nhập Kvs")', 'kg/h', '12 × Kvs × P1 × hệ số', '#,##0'),
+    ('pTongMin', 'Áp tổng tối thiểu để van mở 100 % vẫn đủ hơi đo', lambda: f'=IF({n("kvs")}>0,IF({n("mHoi")}<=VanHoi!$E$3,VanHoi!$A$3,IFERROR(INDEX(VanHoi!$A$3:$A$102,MATCH({n("mHoi")},VanHoi!$E$3:$E$102,1)+1),"> áp bồn + 10 bar")),"nhập Kvs")', 'barg', 'Tra bảng sheet VanHoi', '0.0'),
     ('G. HÌNH HỌC BỒN XOẮN',),
     ('buoc', 'Bước xoắn (khe hơi + khe dầu + 2 tấm)', lambda: f'={n("kheHoi")}+{n("kheDau")}+2*{n("dayTam")}', 'm', '', '0.0000'),
     ('daiTam', 'Chiều dài tấm', lambda: f'={n("aTDN")}/(2*{n("hTam")})', 'm', 'A / (2 × bề rộng tấm) · 2 mặt tấm cùng truyền nhiệt', '0.0'),
@@ -319,6 +346,11 @@ TOM = [
     ('Hơi lý thuyết có tính thất thoát', 'hoiLTtt', 'kg/h', '#,##0', ''),
     ('Phần chưa giải thích được', 'chuaGiaiThich', 'kg/h', '#,##0', 'Dương: nghi bẫy xì / bypass / đồng hồ; âm: thất thoát nhập đang cao quá'),
     ('', 'chuaGiaiThichPct', '%', '0.0%', ''),
+    ('Nhiệt mỗi kg hơi nhả cho dầu', 'qKg', 'kJ/kg', '#,##0.0', 'h_g(áp tổng) − h_f(áp bồn): có tính quá nhiệt sau van'),
+    ('Hơi sau van control', 'tSauVan', '°C', '0.0', 'Quá nhiệt nhẹ do tiết lưu từ áp tổng'),
+    ('Kv cần của van control hơi', 'kvCan', 'm³/h', '0.00', 'Ở lưu lượng hơi đo'),
+    ('Độ mở van control hơi', 'moVan', '%', '0.0%', 'Cần nhập Kvs ở NhapLieu'),
+    ('Áp tổng tối thiểu để đủ hơi', 'pTongMin', 'barg', '0.0', 'Áp lò hơi tụt dưới mức này → van mở hết vẫn thiếu hơi'),
     ('Nhiệt độ mì ra (tự tính)', 'tRa', '°C', '0.0', 'T dầu ra bồn − chênh 1–2 °C'),
     ('Hơi tăng khi mì ra nóng thêm 1 °C', 'dhTra', 'kg/h/°C', '0.0', 'Ảnh hưởng nhỏ'),
     ('Khởi động: nhiệt / hơi / thời gian tối thiểu', 'eKhoiDong', 'kWh', '#,##0', 'Lượng dầu chỉ ảnh hưởng ở đây + độ ổn định, không đổi hơi khi chạy ổn định'),
@@ -350,6 +382,7 @@ danhGia = [
     f'=IF({hs}>1,"Hơi đo NHỎ HƠN lý thuyết → sai số liệu (đồng hồ hơi, ẩm, năng suất) – kiểm tra lại",IF({hs}>{cao},"Hiệu suất rất cao → nghi đồng hồ hơi đo thiếu",IF({hs}<{thap},"Hiệu suất thấp → thất thoát lớn: soi bẫy hơi, van bypass, bảo ôn, lưu lượng khói","Hiệu suất trong khoảng tham khảo → lưu lượng hơi hợp lý so với lý thuyết")))',
     f'=IF({k("chenhDuBaoPct")}>0.1,"Hơi đo cao hơn dự báo (lý thuyết + không tải) trên 10 % → tổn thất tăng khi có hàng hoặc bẫy hơi / bypass xì",IF({k("chenhDuBaoPct")}<-0.1,"Hơi đo THẤP hơn dự báo trên 10 % → kiểm tra số liệu sản phẩm / đồng hồ hơi","Hơi đo khớp dự báo (lý thuyết + không tải) trong ±10 %"))',
     f'=IF({k("d2")}<=0,"KHÔNG đạt nhiệt độ dầu ra: T bão hòa hơi ≤ T dầu ra → phải tăng áp hơi vào bồn",IF({k("d2")}<3,"Bồn chạy SÁT giới hạn (chênh đầu ra < 3 °C): bám cặn là tụt nhiệt dầu ngay","Chênh nhiệt đầu ra đủ"))',
+    f'=IF({n("kvs")}<=0,"Chưa nhập Kvs van control hơi → chưa đánh giá được độ mở van",IF({k("moVan")}>1,"Van control hơi KHÔNG ĐỦ: mở 100 % vẫn thiếu hơi → tăng áp tổng hoặc van lớn hơn",IF({k("moVan")}>{n("moCao")},"Van control hơi mở rất lớn → sát giới hạn, áp lò hơi tụt là thiếu nhiệt",IF({k("moVan")}<{n("moThap")},"Van control hơi mở rất nhỏ → van có thể quá lớn, điều khiển dễ dao động","Độ mở van control hơi trong vùng tốt"))))',
     f'=IF({k("kheVo")}<0,"Kích thước tấm không vừa vỏ bồn → kiểm tra bề rộng tấm / độ dày / r lõi","Hình học bồn xoắn khớp với diện tích 168 m²")',
 ]
 for f in danhGia:
@@ -358,6 +391,24 @@ for f in danhGia:
 r += 1
 ts.cell(row=r, column=1, value='Ngưỡng hiệu suất ở NhapLieu mục F do Claude đặt để tham khảo, chưa phải tiêu chuẩn – chỉnh theo kinh nghiệm nhà máy.').font = fGhi
 for col, w in zip('ABCD', (38, 14, 16, 62)): ts.column_dimensions[col].width = w
+
+# ===================== 6. VAN HOI: hoi toi da theo ap tong (van mo 100 %) =====================
+vh = wb.create_sheet('VanHoi')
+vh['A1'] = 'HƠI TỐI ĐA QUA VAN CONTROL MỞ 100 % THEO ÁP TỔNG (để tìm áp tổng tối thiểu)'; vh['A1'].font = fTieuDe; vh['A1'].fill = nenNavy; vh.merge_cells('A1:F1')
+for j, t in enumerate(['Áp tổng (barg)', 'P1 (bar abs)', 'χ', 'Hệ số', 'Hơi tối đa (kg/h)', 'Đủ hơi đo?'], start=1):
+    c = vh.cell(row=2, column=j, value=t); c.font = fNhom; c.fill = nenDenim; c.alignment = giua; c.border = vien
+for i in range(100):
+    r = 3 + i
+    vals = [f'={n("pHoi")}+0.1*{i + 1}', f'=A{r}+{n("pKq")}', f'=(B{r}-{k("pAbs")})/B{r}', f'=SQRT(1-5.67*(0.42-MIN(C{r},0.42))^2)',
+            f'=IF({n("kvs")}>0,12*{n("kvs")}*B{r}*D{r},0)', f'=IF(E{r}>={n("mHoi")},"đủ","thiếu")']
+    for j, v in enumerate(vals, start=1):
+        c = vh.cell(row=r, column=j, value=v); c.font = fThuong; c.border = vien; c.alignment = giua
+        c.number_format = ['0.0', '0.00', '0.000', '0.000', '#,##0', 'General'][j - 1]
+vh['H3'] = 'Công thức Spirax Sarco cho hơi bão hòa: ṁ = 12 × Kv × P1 × √(1 − 5,67 × (0,42 − χ)²), χ = (P1 − P2)/P1, P tính bằng bar abs; khi χ ≥ 0,42 (tới hạn) ṁ = 12 × Kv × P1.'
+vh['H4'] = 'Nguồn: Spirax Sarco – Control valve sizing for steam systems (https://www.spiraxsarco.com/learn-about-steam/control-hardware-electric-pneumatic-actuation/control-valve-sizing-for-steam-systems).'
+vh['H5'] = 'Bỏ qua tổn thất áp trên đường ống từ van tới bồn (P2 lấy bằng áp bồn).'
+for a in ('H3', 'H4', 'H5'): vh[a].font = fGhi
+for col, w in zip('ABCDEF', (14, 12, 10, 10, 16, 12)): vh.column_dimensions[col].width = w
 
 wb.calculation.fullCalcOnLoad = True
 wb.save('Tinh_luu_luong_hoi_chao_chien.xlsx')
