@@ -381,7 +381,11 @@ let V_XICH = CH.hangPhut * CH.buocHang;             // m/phut (doi duoc o bang d
 let NANG_SUAT = CH.hangPhut * CH.soChen * 60;       // vat/h
 // Bang hoi bao hoa (IAPWS-IF97): [P tuyet doi bar, T bao hoa °C]
 // Nhiet hoa hoi h_fg (IAPWS-IF97): [P tuyet doi bar, kJ/kg]
-const BANG_HFG = [[6.0,2085.8],[7.0,2064.9],[8.0,2047.7],[9.0,2031.1],[10.0,2014.6],[12.0,1985.4]];
+// h_f / h_g bao hoa theo p tuyet doi (bar) - tinh bang thu vien iapws (IAPWS-IF97), 07/12/2026
+const BANG_HF = [[5,640.2],[6,670.5],[7,697.1],[8,721.0],[9,742.7],[10,762.7],[11,781.2],[12,798.5],[13,814.8],[14,830.1],[15,844.7],[16,858.6],[17,871.9],[18,884.6]];
+const BANG_HG = [[5,2748.1],[6,2756.1],[7,2762.7],[8,2768.3],[9,2773.0],[10,2777.1],[11,2780.7],[12,2783.8],[13,2786.5],[14,2788.9],[15,2791.0],[16,2792.9],[17,2794.5],[18,2796.0]];
+// Nhiet moi kg hoi nha cho dau: hoi qua van control bi tiet luu (enthalpy khong doi) -> q = h_g(ap tong) - h_f(ap bon)  (Lucas 07/12: ap tong phai anh huong)
+const qMoiKgHoi = () => noiSuy(BANG_HG, CH.apHoiTong + 1.01325) - noiSuy(BANG_HF, CH.apHoiVaoBon + 1.01325);
 const BANG_T = [[1.0,99.61],[2.0,120.21],[3.0,133.52],[4.0,143.61],[5.0,151.83],[6.0,158.83],[7.0,164.95],[8.0,170.41],
   [9.0,175.35],[10.0,179.88],[11.0,184.06],[12.0,187.96],[13.0,191.60],[14.0,195.04]];
 function noiSuy(bang, p) {
@@ -1939,7 +1943,7 @@ function tinhBuoc3() {
   });
   SP.qSanPham = SP.qBayHoi + SP.qKho + SP.qBoSung;
   // Du bao hoi khi co hang = hoi ly thuyet cho san pham + hoi khi chay khong tai (ton that nen da do duoc)
-  const hfgBon = noiSuy(BANG_HFG, CH.apHoiVaoBon + 1.01325);
+  const hfgBon = qMoiKgHoi();
   SP.hoiLT = SP.qSanPham * 3600 / hfgBon;
   SP.hoiKT = TT.hoiKT;
   SP.qKT = SP.hoiKT * hfgBon / 3600;
@@ -2612,7 +2616,7 @@ function tinhKetQua() {
   const a = 2 * HZ * DAI_DOC / CH.caoChao, b = 2 * HZ * CH.daiDay;
   KQ.hKhop = vCan > 0 ? (-b + Math.sqrt(b * b + 4 * a * vCan)) / (2 * a) : 0;
   // Nhiet cap tu hoi (THAT 2.000-2.350 kg/h) -> delta T dau qua bon o luu luong dang dat
-  KQ.hfg = noiSuy(BANG_HFG, CH.apHoiVaoBon + 1.01325);
+  KQ.hfg = qMoiKgHoi();
   KQ.qHoi = CH.luuLuongHoi.map(m => m * KQ.hfg / 3600);                       // kW
   KQ.dTDau = KQ.qHoi.map(q => q / (TT.luuLuong / 3600 * CH.rhoDau * CH.cpDau));
   KQ.tNgap = thoiGianNgap();
